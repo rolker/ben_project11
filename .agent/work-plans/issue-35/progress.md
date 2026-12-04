@@ -218,3 +218,54 @@ The revision closes every c0cfd2d finding. The new code has one blocker: the scr
 **Plan**: `.agent/work-plans/issue-35/plan.md` at `ebdeea3`
 
 Revision answering Plan Review fb644df, findings 1-6. Appendix A ends with `exit 0`. `change_state_abandoned` is counted in the teardown lines (after `nl`), with a separate `service_never_found` column; `failed to send response`, stalls and map_tide errors are counted before teardown. The estimator is queried alone with `ros2 lifecycle get /<ns>/sea_surface_estimator --no-daemon --timeout 10` (flag confirmed in ros2lifecycle), stderr kept, recorded as the state, `not_found`, `no_reply` or `absent`. The domain is scanned before the launch (held: recorded and the series aborts, exit 4), before teardown (foreign participant flagged) and after (leftover, exit 3). Outer timeout is 200 s and status 124 maps to `timeout`. Version patterns are restricted to `ros-rolling-*`; Appendix B finds Appendix A beside itself. Dry check with a stub launch: `bash -n` passes on both; a `sleep 5` stub on a spare domain exited 0 with a clean row, a pre-held domain gave `domain_held` and exit 4, and a surviving child gave `leftover after teardown` and exit 3. The sim was not launched.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 14:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+**Dispatch**: resumed (agent a13464b482360599c, resume 2 of 3)
+
+**Issue**: #35 — Ben sim on Rolling: Nav2 bringup stalls in 2 of 3 runs
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `ebdeea3`
+**Branch**: `feature/issue-35`
+**Repository**: rolker/ben_project11
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged. |
+| Issue alignment | Good | All fb644df findings closed. Serves line unchanged and accepted. |
+| File targeting | Good | Stage 1 commits plan and progress only. |
+| Consequences | Good | Unchanged. |
+| Principle alignment | Good | The harness now records what it claims to; the author's stub dry check covered exited, domain_held and leftover. |
+| ADR compliance | Good | Unchanged. |
+| ROS conventions | Good | The lifecycle query is now single-node and bounded. |
+
+### fb644df findings
+
+1. exit status: closed (`exit 0` at the end; exits 3 and 4 are the only aborts).
+2. abandoned wait: closed (`service response, due to shutdown` counted from the teardown part, `service, due to shutdown` in its own `service_never_found` column).
+3. lifecycle query: closed. It queries `/$SIM_NS/sea_surface_estimator` with `--spin-time 3 --timeout 10` inside `timeout 25`, and records the state, `not_found` or `no_reply`. Name checked: the node is `name='sea_surface_estimator'`, `namespace=''` under ben_core_launch.py's `PushROSNamespace` (default `ben`).
+4. domain scan: closed. It now runs before the launch (exit 4, `domain_held`), as a snapshot after the run that leaves out the launch and server process groups (`foreign`), and after teardown (exit 3). `grep -azl` prints its file names separated by newlines (checked), so a list of several holders parses.
+5. counts before teardown: closed (`stall`, `tfe` and `lost` use `head -n "$nl"`).
+6. timeout race: closed (`timeout 200`, and status 124 maps to `timeout`).
+
+`bash -n` passes for both appendices; shellcheck not installed.
+
+### Findings
+
+No must-fix. Suggestions for the sanity-check run:
+1. **[Harness]** `foreign` is a single snapshot taken after the loop, not a check across the whole run, and a row with `foreign` set does not stop the series. Read any row whose `domain_check` is not `clean` as void when building the results table.
+2. **[Signature]** In a pass run the query window is short, so a `change_state` that some other lifecycle node legitimately still has in flight at teardown would show in `change_state_abandoned`. The column names the service, so apply the map_tide rule to the `sea_surface_estimator/change_state` entries only.
+3. **[Data]** `sea_surface_estimator` is launched with `respawn=True`, but its `LifecycleTransition` is sent only once. If it crashes and respawns, it comes back `unconfigured` with no lost reply logged. Count such rows separately when applying the map_tide rule, and check the log for a respawn.
+
+### Summary
+
+All six fb644df findings are closed and nothing in the changed code would record wrong data or stop the series. The plan is ready for Stage 1. The three suggestions are for the implementer to handle during the sanity-check run.
+
+### Recommended Actions
+
+- [ ] Treat rows whose `domain_check` is not `clean` as void.
+- [ ] Apply the map_tide rule to `sea_surface_estimator` entries only, and check for respawns.
