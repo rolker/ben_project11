@@ -582,3 +582,11 @@ The approach matches the checkpoint and both host decisions, and the RMW reaches
 - [ ] Verify that the 7447 listener is `rmw_zenohd` (warn or exit if not); report a reused router's owner and the domain; handle inherited `ZENOH_*` variables.
 - [ ] Widen the keyexpr/SIGABRT check to all launch logs; note the source-vs-apt skew check for the Jazzy backport.
 - [ ] Mark the open questions on router lifetime and per-shell opt-in as answered by the owner.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 18:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: Plan Review 2f88430 needs-work, 3 must-fix (acceptance through the script via a zenoh_script harness config; signal forwarding; router stop by process group, SIGKILL leak documented, teardown timing); fold in all 5 suggestions including the optional ben_sim_env.bash helper, which suits the owner's "opt in per shell". Owner answers recorded: router stops with the sim; shells opt in; host decisions (script in ben_project11, warn not refuse) stand)
+**After**: plan
+**Decision**: revise
