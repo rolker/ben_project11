@@ -151,3 +151,53 @@ Revision answering Plan Review c0cfd2d (checkpoint 2ec6d7e). Harness: teardown a
 **Plan**: `.agent/work-plans/issue-35/plan.md` at `de2f269`
 
 Addition per the host: the harness now greps each run's log (up to the end of the run, before teardown) for the #96 signatures `failed to send response` and `Abandoning wait for the '...change_state' service response`, recording the process or service each names, and records sea_surface_estimator's lifecycle state with `ros2 lifecycle get --no-daemon` because the node and launch_ros log no activation text (checked in sea_surface_estimator.hpp and launch_ros). New CSV columns reply_lost, change_state_abandoned, sea_surface_estimator_state. Rule added: if map_tide failures line up with these signatures, map_tide shares the fix; otherwise the host raises a separate issue with the owner. The split-off question is dropped from the owner questions. `bash -n` passes on both scripts.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 13:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+**Dispatch**: resumed (agent a13464b482360599c, resume 1 of 3)
+
+**Issue**: #35 — Ben sim on Rolling: Nav2 bringup stalls in 2 of 3 runs
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `de2f269`
+**Branch**: `feature/issue-35`
+**Repository**: rolker/ben_project11
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged: measure, stop, fix. Cyclone as a rotation member and the #96 signatures add no repo changes. |
+| Issue alignment | Good | All c0cfd2d findings are addressed in text (see below). Serves line unchanged and accepted. |
+| File targeting | Good | Stage 1 commits plan and progress only. |
+| Consequences | Good | Unchanged. |
+| Principle alignment | Needs work | "Verify before claiming": two harness defects would stop the series or record a column that is always empty (findings 1, 2). |
+| ADR compliance | Good | Unchanged. |
+| ROS conventions | Needs work | The lifecycle query is the wrong shape for a record (finding 3). |
+
+### c0cfd2d findings
+
+1 versions: closed (`ros-*-fastdds`, no `ros2 doctor`; the glob also lists the `ros-lyrical-*` packages, cosmetic). 2 teardown: closed in code, but see finding 4. 3 result classes: closed (`exited`, final grep). 4 env per row, header, quoting: closed. 5 load: closed (PSI sampled per second, idle first, `stress-ng` behind a trap and the owner's yes). 6 statistics: closed (gate of 3 in 10, 1000 ms stated, round-robin, config 2 excluded). 7 discovery server: closed (no `-i`, per run, range unset). 8 Stage 2 parameters: unchanged and still correct.
+
+### Findings
+
+1. **[Harness: exit status, blocks the series]** Appendix A's last line is `[ -n "$left" ] && { ...; exit 3; }`. When no process is left (the normal case) the list returns 1, so the script exits 1, and Appendix B's `|| exit $?` stops the series after its first clean run. Checked: `bash -c '[ -n "" ] && { exit 3; }'` exits 1. Add `exit 0` at the end. (`bash -n` passes for both appendices; shellcheck not installed. Appendix B also calls `./run_nav2_stall.sh`, so it must be run from the script's folder.)
+2. **[Signature: change_state_abandoned is always empty]** launch_ros `lifecycle_event_manager.py` (Rolling, lines 75-99) logs `Abandoning wait for the '<srv>' service response, due to shutdown.` only when `context.is_shutdown`, in other words only at teardown. The waiter loops every second until the response arrives or shutdown comes, so a lost `change_state` reply shows up only as this teardown line. Counting it in `head -n "$nl"` (before teardown) excludes the only place it can appear, so the column is structurally empty and the map_tide rule loses half its evidence. Count it in the teardown part instead (`tail -n +$((nl+1))`): a change_state response still outstanding at shutdown is the #96 signature. Also record the sibling `Abandoning wait for the '<srv>' service, due to shutdown.` (the service was never discovered) as its own column. `failed to send response` (rclcpp service.hpp:440) is logged at send time, so the pre-teardown count is right for it.
+3. **[Lifecycle query]** It runs after the result is classified and after `nl` is taken, so it does not change pass/fail or the log signatures. Its two extra participants (NodeStrategy's, then a DirectNode) are harmless. `ROS_SUPER_CLIENT` is read only together with `ROS_DISCOVERY_SERVER`, so it is inert for base, localhost and cyclone, and Cyclone runs the query normally. The query's shape is the problem. With no node argument, `ros2 lifecycle get` queries every discovered lifecycle node one by one in sorted order. For each node it waits with no bound for `service_is_ready` and then, without `--timeout`, waits forever for the response. Output is block-buffered on a pipe. So if any Nav2 node's `get_state` is missed (the very race under test, most likely in fail runs), the outer `timeout 30` kills it, buffered lines are lost, and the row says `absent` for a node that may be active. Query the one node with a bound: `ros2 lifecycle get /<ns>/sea_surface_estimator --no-daemon --spin-time 5 --timeout 10` (namespace from the launch). Keep stdout and stderr, and record `active`/`inactive`/`unconfigured`, `not_found` ("Node not found") or `no_reply`, so a query failure is not read as a node failure.
+4. **[Teardown: domain scan]** `grep -azl "^ROS_DOMAIN_ID=$dom\$" /proc/[0-9]*/environ` is correct for NUL-separated environ and sees only this user's processes. It matches any process with that domain, including one that was already running before the run (another session or agent on 60-99, or the owner's shell), and it cannot tell which. Run the same scan before the launch and skip or abort if the domain is already held. That also catches the real hazard, a foreign participant on the domain during a run, and makes a post-run hit attributable to this run. The `grep -v /proc/$$/` is unneeded, since the harness unsets `ROS_DOMAIN_ID`, but it does no harm.
+5. **[Counts over the whole log]** `tfe` (map_tide errors) and `stall` read the whole log, including the query window and teardown. During shutdown TF lookups that involve `map_tide` fail as broadcasters exit, which inflates the map_tide count that the map_tide rule matches against. Use `head -n "$nl"` for both.
+6. **[Timeout race]** `timeout 180` and the loop's own 180 s check race. If `timeout` fires first and the launch exits, the run is recorded `exited` with status 124 instead of `timeout`. Give `timeout` a margin (for example 200) so the loop's bound decides, or map status 124 to `timeout`.
+
+### Summary
+
+The revision closes every c0cfd2d finding. The new code has one blocker: the script exits 1 on a clean run, so the series stops after run 1. One column is structurally empty, because the abandon line appears only at teardown and teardown is excluded. The single-node bounded lifecycle query, a pre-run domain scan, and counting map_tide before teardown are small fixes. Ready once 1-3 and 5 are fixed. 4 and 6 are cheap to do at the same time.
+
+### Recommended Actions
+
+- [ ] Add `exit 0` at the end of Appendix A.
+- [ ] Count `Abandoning wait ... service response, due to shutdown` in the teardown part of the log (and the `service, due to shutdown` variant as its own column).
+- [ ] Query only `sea_surface_estimator` with `--timeout`; record not_found / no_reply separately from the state.
+- [ ] Scan for the domain before the launch as well as after.
+- [ ] Count map_tide errors and stalls before teardown (`head -n "$nl"`).
+- [ ] Make `timeout` outlast the loop's bound or map 124 to `timeout`.
