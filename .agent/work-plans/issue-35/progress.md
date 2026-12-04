@@ -293,3 +293,66 @@ All six fb644df findings are closed and nothing in the changed code would record
 **Plan**: `.agent/work-plans/issue-35/plan.md` at `6bd4c67`
 
 Revision per the owner's DDS/RMW research (Checkpoint 14:42). Adds a participant count per row (`procs`, `domain_procs`) read at a sanity run of `base` and `compose`; a `compose` configuration from a scratch prefix (Appendix C: `use_composition` True at ben_core_launch.py:187, `manda_coverage` moved to an unconditional group, the unmanaged composed `bt_navigator` dropped and the composed collision_monitor remap matched; applied and `py_compile`d on a scratch copy, not launched); Cyclone with `CYCLONEDDS_URI` `ParticipantIndex none` and a `pindex` result class; `zenoh` with a per-run `ros2 run rmw_zenoh_cpp rmw_zenohd` on a private port via `ZENOH_CONFIG_OVERRIDE` (README syntax), SHM off, stopped in teardown, skipped if the library is absent (it is installed, 0.14.2); LOCALHOST alone, with compose, or dropped by the 32-participant count; `ROS_SUPER_CLIENT` noted redundant on Fast DDS 3.5+; optional `shmoff` last; the Jazzy `service` profile as an owner-requested extra. Context now says Cyclone and Zenoh are installed. Folds in Plan Review e7149eb's suggestions (non-clean `domain_check` rows void; map_tide rule on `sea_surface_estimator/change_state` only; `sse_died` rows counted apart) and adds activation-gap columns from lifecycle_manager_navigation's timestamped request lines for the #956 10 s block. Budget: 7 configurations, 70 runs about 2.0 h, 20/20 about 34 min, about 2.6 h idle. `bash -n` passes on all appendices; the gap parser was checked on a synthetic log.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 14:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+**Dispatch**: resumed (agent a13464b482360599c, resume 3 of 3, the last)
+
+**Issue**: #35 — Ben sim on Rolling: Nav2 bringup stalls in 2 of 3 runs
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `6bd4c67`
+**Branch**: `feature/issue-35`
+**Repository**: rolker/ben_project11
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Stage 1 grew to up to 7 configurations (about 2.6 h idle), still one measurement session, and it follows the owner's "Revise; install rmw_zenoh". |
+| Issue alignment | Good | The research's recommendations 1-8 are carried over, and the e7149eb suggestions are taken in (void rows, estimator-only map_tide rule, `sse_died`). Serves line unchanged and accepted. |
+| File targeting | Good | Stage 1 still commits nothing but the plan and progress. The compose edit is applied to a scratch prefix only. |
+| Consequences | Good | If `compose` wins, Stage 2 makes the same three edits by hand. The plan notes that respawn stops applying to the Nav2 servers. |
+| Principle alignment | Good | Each new configuration has its command, its void rule and its record. |
+| ADR compliance | Good | Unchanged. |
+| ROS conventions | Good | The Zenoh, Cyclone and discovery-server settings were checked against the installed packages (below). |
+
+### Checks
+
+1. **Compose edit (Appendix C).** I ran it on a copy of the installed launch folder: every edit matched once, and `py_compile` passed. Nothing installed was touched. The installed launch files and params are byte-identical to this branch, and they are real files, not symlinks, so the edit cannot write through into the source tree.
+   - The composed node set now equals the uncomposed one: controller, smoother, planner, behavior, bt_task_navigator, waypoint_follower, velocity_smoother, collision_monitor, docking and the lifecycle manager. `manda_coverage` runs as its own process in a new group with no condition. The diff's only other difference is the commented-out `bt_navigator` in the uncomposed branch.
+   - Remaps match: cmd_vel→cmd_vel_nav on controller and behavior, the velocity_smoother pair, and collision_monitor now plain in both modes. Parameters match too (`planner_params`, `bt_task_navigator_params`, `configured_params`).
+   - What remains different is what composition itself changes: a single participant, respawn no longer applying to the Nav2 servers, and no per-process `--log-level` (default `info` in both). So a `compose` pass measures composition, which is the treatment.
+   - **AMENT_PREFIX_PATH:** first on the path is enough. `FindPackageShare` (ben_core_launch.py, simulator_launch.py:118) and `get_package_share_directory` (nav2_bringup_launch.py:37, which finds `navigation_launch.py`) both take the first prefix holding `share/ament_index/resource_index/packages/ben_project11`, and the copy keeps that marker. The variable goes only to the launch, and to the query, through `envs`.
+2. **Zenoh router.**
+   - **Override syntax:** `ZENOH_CONFIG_OVERRIDE` with `key/path=value;key/path=value` and a JSON5 value is the rmw_zenoh syntax. Both `librmw_zenoh_cpp.so` and `rmw_zenohd` 0.14.2 read the variable (checked in their strings).
+   - **Key paths:** `listen/endpoints` and `connect/endpoints` are lists in both default configs: router listen `tcp/[::]:7447`, session connect `tcp/localhost:7447`. `transport/shared_memory/enabled` is under `transport` and is false by default in both.
+   - **Non-default port:** the session override points connect at the run's port, so sessions find the router there. The lifecycle query carries the same `envs`, and the router is still up when it runs.
+   - **Router-up check and teardown:** the check (`ss -Hltn "sport = :$zp"`, 10 s, `router=down` voids the row), the pre-run port check, and the kill of the setsid group (`ros2 run` keeps `rmw_zenohd` as a child in the group) are correct. The `Unable to connect to a Zenoh router` string is real.
+3. **Activation-gap parser.**
+   - `[{severity}] [{time}] [{name}]: {message}` is the rcutils default, and `{time}` is `<sec>.<nsec>` system time. The sed regex extracts it from launch lines (`[exe-N] [INFO] [t] [ben.lifecycle_manager_navigation]: ...`, and in compose the container's prefix with the same `{name}`).
+   - `\x1b[...m` stripping covers `message()`'s colour codes, and the labels `Configuring ` and `Activating ` come from lifecycle_manager.cpp:78-80.
+   - The 29-column header matches both the row and the `held()` row (checked with a CSV parser). `bash -n` passes for all three appendices.
+4. **Cyclone.** `<CycloneDDS><Domain><Discovery><ParticipantIndex>none</ParticipantIndex></Discovery></Domain></CycloneDDS>` is valid for cyclonedds 11.0.1 (ros-rolling-cyclonedds 11.0.1-3, rmw 4.2.3). `Failed to find a free participant index for domain %u` is in libddsc, so the `pindex` grep matches.
+
+### Findings
+
+No must-fix: nothing found would make the series record wrong data or fail to run. Suggestions for the sanity runs and for the results write-up:
+1. **[Gaps: the 9 s cut]** lifecycle_manager calls `change_state` with `std::chrono::milliseconds(-1)` (lifecycle_manager.cpp:315-317), so it waits for the reply with no bound. `service_timeout` bounds only `wait_for_service` and `get_state`.
+   - A #956 block therefore shows as a gap anywhere up to about 10 s, plus the node's own transition work. A dropped reply shows as a hang (`timeout`).
+   - Configure steps with costmaps can legitimately take seconds.
+   - Compare each step's gap with the same step in passing `base` runs, rather than call "9 s or more" the #956 signature.
+2. **[Gaps: a hang is not recorded]** The awk computes a gap only when a next line arrives. In a `timeout` run, the step that hung has no gap and does not show in `max_gap_step`. Add the open step, its name and classification time minus its time, so a hang names its node.
+3. **[Zenoh ports]** 17460-17499 lies inside DDS domain 40's port block (7400 + 250×40 = 17400-17649). They clash only if something runs on domain 40, and the pre-run port check would catch a held port. Note it, or use a range above 32768 that is not ephemeral.
+4. **[Cyclone]** With `ParticipantIndex none`, discovery relies on multicast SPDP on the interface Cyclone picks. Add one `cyclone` run to the sanity pair, so a machine without multicast shows up as a sanity failure and not as ten `fail` rows.
+
+### Summary
+
+The plan is ready for Stage 1. The compose edit makes the composed graph match the uncomposed one, so a `compose` result is about composition. The Zenoh, Cyclone and discovery-server settings check out against the installed rmw_zenoh_cpp 0.14.2, cyclonedds 11.0.1 and Fast DDS 3.6.3. The gap columns parse. Their reading needs the per-step comparison and an open-step value for hangs, both of which can be added during the sanity runs.
+
+### Recommended Actions
+
+- [ ] Gap column: add the open last step for hangs; compare per step against `base` passes instead of a fixed 9 s cut.
+- [ ] Add one `cyclone` run to the sanity runs.
+- [ ] Optionally move the Zenoh port base off DDS domain 40's port block.
