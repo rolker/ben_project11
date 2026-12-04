@@ -6,7 +6,7 @@ https://github.com/rolker/ben_project11/issues/35
 
 ## Context
 
-`ros2 launch marine_simulation simulator_launch.py` (ben, Rolling) fails to bring Nav2 up in about 2 of 3 runs: bt_task_navigator's action clients do not find servers that exist, and lifecycle_manager_navigation aborts. Discovery timing under load is a guess, not a finding. This is a measure-then-fix issue, planned in two stages with a stop between them (host Checkpoint 6cfedd6, Issue Review 643aee1). The `map_tide` transform failure is counted in every run and split to its own issue only if the owner says so. `done_hover` timing is out of scope (deferred mission_manager command review).
+`ros2 launch marine_simulation simulator_launch.py` (ben, Rolling) fails to bring Nav2 up in about 2 of 3 runs: bt_task_navigator's action clients do not find servers that exist, and lifecycle_manager_navigation aborts. Discovery timing under load is a guess, not a finding. This is a measure-then-fix issue, planned in two stages with a stop between them (host Checkpoint 6cfedd6, Issue Review 643aee1). The `map_tide` transform failure is counted in every run and matched to the #96 lifecycle signatures; the data decides whether it shares the fix (see the map_tide rule). `done_hover` timing is out of scope (deferred mission_manager command review).
 
 Facts checked: `simulator_launch.py` sets `ROS_DOMAIN_ID` only when `enable_bridge` is true (default path leaves it alone), so a private domain set outside holds. `fastdds` (/opt/ros/rolling/bin) is installed; `rmw_cyclonedds_cpp` is not (no share dir, no dpkg entry). The machine has 20 cores, load 0.2 idle. ben's `config/nav2_params.yaml` has `bt_task_navigator.wait_for_service_timeout: 1000`.
 
@@ -20,6 +20,7 @@ Per run (all as code in Appendix A): Rolling chain sourced by hand (/opt/ros/rol
 - **Result classes:** `pass` (log has `Managed nodes are active`, Nav2 9113449e lifecycle_manager.cpp:391); `fail` (`Aborting bringup`, :387 and :402); `exited` (launch ended before either line; real elapsed time and exit status recorded); `timeout` (180 s). One final grep after the loop re-classifies a `timeout` or `exited` run whose pass line landed late.
 - **Teardown as code:** SIGINT to the group, poll up to 15 s for it to exit, then SIGKILL; stop the discovery server if any; scan `/proc/*/environ` for any process still carrying this run's `ROS_DOMAIN_ID` and abort the series if one does; `fastdds shm clean` after every run.
 - **Row:** quoted CSV with a header: config, load condition, run, result, seconds to active, exit status, stalled server (from `"<name>" action server not available after waiting`, bt_action_node.hpp:130), `map_tide` transform error count, `wait_for_service_timeout`, and the values of `ROS_AUTOMATIC_DISCOVERY_RANGE`, `ROS_DISCOVERY_SERVER`, `RMW_IMPLEMENTATION`, plus max of 1-minute load, CPU PSI `some avg10` and I/O PSI `some avg10` during the run, and start load.
+- **#96 signatures (map_tide cause check).** ben's `map_tide` frame comes from `sea_surface_estimator` (mru_transform), a LifecycleNode launched by `sea_surface_estimator_launch.py` (included at ben_core_launch.py:136), which sends configure and then activate once through launch_ros `LifecycleTransition`, with no verification and no retry: the pattern of unh_marine_simulation#96, where a lost `change_state` reply left a node inactive and `clownfish/map_tide` was one missing frame. Per run, the log up to the end of the run (before teardown, which logs its own "Abandoning wait ... due to shutdown") is grepped for `failed to send response` (columns `reply_lost`: each launch-log process prefix that logged it, with a count) and `Abandoning wait for the '<service>' service response` (column `change_state_abandoned`: the `.../change_state` service named, with a count; text from launch_ros `lifecycle_event_manager.py`). The node writes no activation log of its own (checked in `sea_surface_estimator.hpp`: `on_activate` only calls the base class, and launch_ros logs nothing on success), so the activation record is a query, not a log string: before teardown, `ros2 lifecycle get --no-daemon --spin-time 3` (with `ROS_SUPER_CLIENT=true`, needed for config 4) and the `sea_surface_estimator` line is recorded in `sea_surface_estimator_state` (`absent` if not listed or the launch exited). No new string is assumed beyond those two.
 - **Load record:** `/proc/loadavg` and `/proc/pressure/{cpu,io}` are sampled once a second during each run into a per-run file; the row carries the maxima. PSI shows contention that the load average does not.
 - **Versions, once per session, no ros2 daemon:** `dpkg -l ros-rolling-fastdds ros-rolling-rmw-fastrtps-cpp` (3.6.3 and 9.6.2 here), `echo ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}`, `uptime`. (`ros2 doctor` is not used; it starts a node and may start the daemon.) On deadpool: `ros-jazzy-fastrtps`.
 - **Pre-series sanity check (not a blocker):** compare the pass and fail strings against one real log.
@@ -39,6 +40,7 @@ Per run (all as code in Appendix A): Rolling chain sourced by hand (/opt/ros/rol
 **Order and counts.** Configurations are rotated round-robin (Appendix B: round k runs every configuration once, starting configuration shifted each round), not run in blocks, so time and load drift do not line up with a configuration. 10 rounds first.
 - **Baseline gate:** before any configuration is judged, the baseline must show at least 3 failures in its 10 runs. If not, stop and report; do not judge or take anything to 20/20 against a rate that was not shown. If idle fails the gate, and the owner approves `stress-ng`, repeat the 10 rounds with synthetic load, the idle set becoming config 2 (cause finding only).
 - **Rule out:** a configuration with any failure in its 10 runs is ruled out (the gate shows the baseline rate is high enough for 10 clean runs to mean something). **Accept:** one that is clean in 10 gets 20 fresh runs, all must pass (`pass` only, `exited` counts as a failure). Config 2 clean in 10 is a cause finding and is not taken to 20/20.
+- **map_tide rule:** the `map_tide` transform failures are matched to the signatures per run. If they line up (runs with `map_tide` errors are the runs with `reply_lost` or `change_state_abandoned` naming `sea_surface_estimator`, or with its state not `active`), `map_tide` is the same cause and shares the fix; if they do not, the host raises a separate issue with the owner. The decision waits on this data.
 - A raised timeout is rejected as a fix by the Issue Review's rule (it hides the cause), not by a measurement.
 
 **Jazzy baseline (owner-requested only, off the critical path).** For deadpool's agents, run only when the owner asks: source /opt/ros/jazzy and the Jazzy install chain (`ROS_CHAIN` in Appendix A), same environment and a private domain, run Appendix B with config `base` only, 10 rounds, same pass line, same CSV; report the CSV, `dpkg -l ros-jazzy-fastrtps`, and the PSI maxima. The fix PR says whether it was run. simulation#96 (Jazzy, load about 3, 4 of 6) is cited as partial evidence only.
@@ -108,7 +110,6 @@ No change to the design picture in Stage 1. A shared discovery setup in Stage 2 
 ## Open Questions
 
 - Install `stress-ng`? Needed only if idle runs do not reproduce the stall.
-- Is the map_tide failure split to its own issue? (counted meanwhile)
 - Run the Jazzy baseline on deadpool? (owner's request only)
 
 ## Estimated Scope
@@ -152,6 +153,12 @@ while :; do
   sleep 1
 done
 secs=$(echo "$(date +%s.%N) - $t0" | bc)
+nl=$(wc -l < "$log")   # signatures are counted only up to here: teardown logs its own "Abandoning wait ... due to shutdown"
+sse=absent
+if [ "$res" != exited ]; then
+  sse=$(env "${envs[@]}" ROS_SUPER_CLIENT=true timeout 30 ros2 lifecycle get --no-daemon --spin-time 3 2>/dev/null | grep -m1 sea_surface_estimator)
+  sse=${sse:-absent}
+fi
 # teardown: SIGINT, bounded wait for the group, then SIGKILL
 kill -INT -- "-$pid" 2>/dev/null
 for _ in $(seq 15); do kill -0 -- "-$pid" 2>/dev/null || break; sleep 1; done
@@ -165,13 +172,15 @@ if [ "$res" = timeout ] || [ "$res" = exited ]; then
 fi
 stall=$(grep -o '"[^"]*" action server not available' "$log" | sort -u | tr '\n' ';')
 tfe=$(grep "map_tide" "$log" | grep -ci "transform\|extrapolat\|lookup\|frame")
+lost=$(head -n "$nl" "$log" | grep "failed to send response" | sed 's/^\(\[[^]]*\]\).*/\1/' | sort | uniq -c | tr -s ' \n' ' ')
+aband=$(head -n "$nl" "$log" | grep -o "Abandoning wait for the '[^']*change_state' service response" | grep -o "'[^']*'" | sort | uniq -c | tr -s ' \n' ' ')
 mx() { sort -g | tail -1; }
 l1=$(awk '{print $2}' "$d/load.txt" | mx); c1=$(awk '{print $3}' "$d/load.txt" | mx); i1=$(awk '{print $4}' "$d/load.txt" | mx)
 csv="$out/results.csv"
 ev() { for e in "${envs[@]}"; do [[ $e == $1=* ]] && { echo "${e#*=}"; return; }; done; }
 e_range=$(ev ROS_AUTOMATIC_DISCOVERY_RANGE); e_server=$(ev ROS_DISCOVERY_SERVER); e_rmw=$(ev RMW_IMPLEMENTATION); e_rmw=${e_rmw:-rmw_fastrtps_cpp}
-[ -f "$csv" ] || echo 'config,load,run,result,secs,exit,stall,map_tide_errors,wait_for_service_timeout,range,server,rmw,max_load1,max_cpu_psi10,max_io_psi10' > "$csv"
-echo "$(q "$cfg"),$(q "$lbl"),$n,$res,$secs,$st,$(q "$stall"),$tfe,$tmo,$(q "$e_range"),$(q "$e_server"),$(q "$e_rmw"),$l1,$c1,$i1" >> "$csv"
+[ -f "$csv" ] || echo 'config,load,run,result,secs,exit,stall,map_tide_errors,wait_for_service_timeout,range,server,rmw,max_load1,max_cpu_psi10,max_io_psi10,reply_lost,change_state_abandoned,sea_surface_estimator_state' > "$csv"
+echo "$(q "$cfg"),$(q "$lbl"),$n,$res,$secs,$st,$(q "$stall"),$tfe,$tmo,$(q "$e_range"),$(q "$e_server"),$(q "$e_rmw"),$l1,$c1,$i1,$(q "$lost"),$(q "$aband"),$(q "$sse")" >> "$csv"
 fastdds shm clean >/dev/null 2>&1
 # no process may still carry this run's domain
 left=$(grep -azl "^ROS_DOMAIN_ID=$dom\$" /proc/[0-9]*/environ 2>/dev/null | grep -v "/proc/$$/")
