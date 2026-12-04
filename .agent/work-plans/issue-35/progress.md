@@ -364,3 +364,11 @@ The plan is ready for Stage 1. The compose edit makes the composed graph match t
 **Decided-by**: owner ("don't burden deadpool with more now, go ahead with the tests"): no Jazzy baseline, no shmoff, no stress-ng (if idle does not reproduce, stop and report). Host: Plan Review 0da1e19 ready, 0 must-fix; fold in its suggestions during the sanity runs (record the open step when a run times out; compare each step's gap with the same step in passing base runs instead of a fixed 9 s cut; add one cyclone run to the sanity runs; note the domain-40 port overlap)
 **After**: plan
 **Decision**: proceed
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 14:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner ("I don't want to stop working on other things so either accept a non idle machine or postpone the test"); host chose: accept a non-idle machine. The idle configuration and the idle-load precondition are dropped; rotation spreads the owner's load across configurations and per-run PSI records it; the baseline-reproduces gate (>=3/10) stands; if base does not reproduce, stop and report (no stress-ng)
+**After**: plan
+**Decision**: proceed
