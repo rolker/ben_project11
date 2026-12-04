@@ -511,3 +511,11 @@ A raised `wait_for_service_timeout` stays rejected (Issue Review).
 9. **Estimator query timeout:** the query ignored `timeout`'s SIGTERM, so one run (130) stalled the confirmation for 41 minutes. It is now `timeout -k 5 25`.
 
 Teardown left no process on runs' domains. A domain-87 holder at the end was another agent's pytest, started after the series.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 18:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner (on Stage 1 results 867e647: chose "Crash guard in TaskNavigator" and "Zenoh for the sims"; not compose, not Cyclone. Also "Run fastdds shm clean --force": it cleaned nothing (the 0-byte port file has no lock info), so the host removed /dev/shm/fastdds_port7013 and its mutex, which no process held). Host: Stage 1 was measurement only, so no code review; the crash guard is unh_marine_navigation code and goes to its own issue; this issue's Stage 2 becomes running the ben sim on rmw_zenoh with a router, as the field boats do; map_tide's estimator convergence stays a separate mru_transform matter per the plan's rule
+**After**: plan
+**Decision**: revise
