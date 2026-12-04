@@ -72,3 +72,11 @@ The measurements decide this. If a discovery setting fixes it, the fix goes at t
 **Decided-by**: host (orchestrator: proceed; no scope change. Decisions for owner veto: pass criterion 20/20 per configuration at recorded, matched load (10 runs enough to rule a configuration out); the owning repository is named after the measurements; the Jazzy baseline is written as a runnable step for deadpool, off the critical path, run only on the owner's request; the map_tide transform failure stays recorded and is measured alongside (count per run), split to its own issue only if the owner says so)
 **After**: issue-actions
 **Decision**: proceed
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 13:51 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `7e5375e`
+
+Two-stage plan. Stage 1 measures five configurations (baseline at matched load 7, idle, ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST, Fast DDS discovery server, optional Cyclone which is not installed) with a harness kept as Appendix A in the plan (scratch copy, not in scripts/), 10 runs to rule out and 20 of 20 to accept, about 2 hours wall, then stops for the owner's checkpoint; the Jazzy baseline is an owner-requested deadpool step. Stage 2 is a conditional fix table using real Nav2 9113449e lifecycle_manager and BT parameters, with the owning repository named after the results.
