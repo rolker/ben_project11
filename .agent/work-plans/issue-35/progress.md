@@ -590,3 +590,12 @@ The approach matches the checkpoint and both host decisions, and the RMW reaches
 **Decided-by**: host (orchestrator: Plan Review 2f88430 needs-work, 3 must-fix (acceptance through the script via a zenoh_script harness config; signal forwarding; router stop by process group, SIGKILL leak documented, teardown timing); fold in all 5 suggestions including the optional ben_sim_env.bash helper, which suits the owner's "opt in per shell". Owner answers recorded: router stops with the sim; shells opt in; host decisions (script in ben_project11, warn not refuse) stand)
 **After**: plan
 **Decision**: revise
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 19:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ae7d74665f399b7a3, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `e9a5a0c`
+
+Stage 2 revised per Plan Review 2f88430 and Checkpoint 556df6f. Must-fix: (1) acceptance is 20/20 of a new `zenoh_script` harness configuration (Appendix D) that runs `start_ben_sim.bash` with no ZENOH_* overrides, requires 7447 free before and after (a leak is a void row and stops the series), and probes on Zenoh defaults; (2) the script backgrounds the launch, forwards INT/TERM and HUP-as-TERM (launch has no SIGHUP handler), and waits in a loop; (3) `rmw_zenohd` is started directly under setsid and stopped by process group, the SIGKILL leak is documented, and the harness teardown bound for this configuration is 30 s. Suggestions folded in: listener identity check (exit 3 on a non-router), owner and domain printed, inherited ZENOH_* unset, keyexpr and exit -6 counted in every row plus a source-build skew check for the Jazzy backport, the guard via `IfCondition(is_simulator)`, and `ben_sim_env.bash` for per-shell opt-in. Open questions all answered (router stops with the sim; shells opt in; script here; warn not refuse).
