@@ -356,3 +356,11 @@ The plan is ready for Stage 1. The compose edit makes the composed graph match t
 - [ ] Gap column: add the open last step for hangs; compare per step against `base` passes instead of a fixed 9 s cut.
 - [ ] Add one `cyclone` run to the sanity runs.
 - [ ] Optionally move the Zenoh port base off DDS domain 40's port block.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 14:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner ("don't burden deadpool with more now, go ahead with the tests"): no Jazzy baseline, no shmoff, no stress-ng (if idle does not reproduce, stop and report). Host: Plan Review 0da1e19 ready, 0 must-fix; fold in its suggestions during the sanity runs (record the open step when a run times out; compare each step's gap with the same step in passing base runs instead of a fixed 9 s cut; add one cyclone run to the sanity runs; note the domain-40 port overlap)
+**After**: plan
+**Decision**: proceed
