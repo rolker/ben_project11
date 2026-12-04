@@ -26,6 +26,11 @@ What is checked:
   file before 1.5 and the file followed by GridBased.lookup_table_size
   20.0 from 1.5 on, and both planner_server descriptions carry it (the
   override after the file, so that it wins);
+- the RMW warning of ben_core_launch.py: rmw_warning gives a message for an
+  unset RMW and for rmw_fastrtps_cpp and none for rmw_zenoh_cpp; the
+  launch description runs it only when is_simulator is true (evaluated
+  through a LaunchContext), so the real boat (is_simulator false) logs
+  nothing;
 - the sim's scripts (start_ben_sim.bash, ben_sim_env.bash) are installed
   to lib/ben_project11, parse (bash -n), and ben_sim_env.bash refuses to
   run unsourced.
@@ -44,7 +49,7 @@ import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from launch.actions import DeclareLaunchArgument, GroupAction
+from launch.actions import DeclareLaunchArgument, GroupAction, OpaqueFunction
 from launch.launch_description_sources.python_launch_file_utilities import (
     load_python_launch_file_as_module,
 )
@@ -429,3 +434,49 @@ def test_ben_sim_env_sets_the_rmw_when_sourced(tmp_path):
         ['bash', '-c', f'source "{path}" && echo "rmw=$RMW_IMPLEMENTATION"'],
         capture_output=True, text=True, env=environment, check=True)
     assert 'rmw=rmw_zenoh_cpp' in result.stdout
+
+
+# The RMW warning of ben_core_launch.py (ben_project11#35)
+
+
+@pytest.mark.parametrize('rmw', [None, '', 'rmw_fastrtps_cpp', 'rmw_cyclonedds_cpp'])
+def test_rmw_warning_for_other_rmws(rmw):
+    message = load('ben_core_launch.py').rmw_warning(rmw)
+    assert 'start_ben_sim.bash' in message and 'ben_project11#35' in message
+
+
+def test_no_rmw_warning_on_zenoh():
+    assert load('ben_core_launch.py').rmw_warning('rmw_zenoh_cpp') is None
+
+
+class Recorder:
+    def __init__(self):
+        self.warnings = []
+
+    def warning(self, message):
+        self.warnings.append(message)
+
+
+@pytest.mark.parametrize('is_simulator, rmw, warned', [
+    ('false', None, False),             # the real boat: never warned, whatever its RMW
+    ('false', 'rmw_fastrtps_cpp', False),
+    ('False', None, False),
+    ('true', None, True),               # the sim on Fast DDS
+    ('true', 'rmw_fastrtps_cpp', True),
+    ('True', 'rmw_fastrtps_cpp', True),
+    ('true', 'rmw_zenoh_cpp', False),   # the sim through start_ben_sim.bash
+])
+def test_rmw_warning_only_for_the_sim(monkeypatch, is_simulator, rmw, warned):
+    module = load('ben_core_launch.py')
+    recorder = Recorder()
+    monkeypatch.setattr(module, 'get_logger', lambda name: recorder)
+    if rmw is None:
+        monkeypatch.delenv('RMW_IMPLEMENTATION', raising=False)
+    else:
+        monkeypatch.setenv('RMW_IMPLEMENTATION', rmw)
+    [guard] = [e for e in module.generate_launch_description().entities
+               if isinstance(e, OpaqueFunction)]
+    context = LaunchContext()
+    context.launch_configurations['is_simulator'] = is_simulator
+    guard.visit(context)
+    assert bool(recorder.warnings) == warned, recorder.warnings

@@ -1,9 +1,13 @@
+import os
+
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.actions import GroupAction
 from launch.actions import IncludeLaunchDescription
+from launch.actions import OpaqueFunction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.logging import get_logger
 from launch.substitutions import LaunchConfiguration
 from launch.substitutions import PathJoinSubstitution
 from launch.substitutions import TextSubstitution
@@ -12,6 +16,26 @@ from launch_ros.actions import PushROSNamespace
 from launch_ros.actions import SetParameter
 from launch_ros.actions import SetParametersFromFile
 from launch_ros.substitutions import FindPackageShare
+
+ZENOH = 'rmw_zenoh_cpp'
+
+
+def rmw_warning(rmw_implementation):
+  """Return the warning for a sim on another RMW than rmw_zenoh_cpp, or None."""
+  if rmw_implementation == ZENOH:
+    return None
+  return (
+    f'RMW_IMPLEMENTATION is {rmw_implementation or "unset (Fast DDS)"}: the ben sim is '
+    f'meant to run on {ZENOH}: start it with `ros2 run ben_project11 start_ben_sim.bash`; '
+    'on Fast DDS Nav2 bringup stalls (ben_project11#35)')
+
+
+def warn_if_not_zenoh(context):
+  """Log rmw_warning() for this process's RMW. Run only when is_simulator is true."""
+  message = rmw_warning(os.environ.get('RMW_IMPLEMENTATION'))
+  if message:
+    get_logger('ben_core_launch').warning(message)
+  return []
 
 
 def generate_launch_description():
@@ -79,6 +103,9 @@ def generate_launch_description():
     is_simulator_arg,
     launch_robot_state_publisher_arg,
     params_file_arg,
+    # The sim runs on rmw_zenoh_cpp (start_ben_sim.bash); the real boat
+    # (is_simulator false) sets its RMW in its own start script.
+    OpaqueFunction(function=warn_if_not_zenoh, condition=IfCondition(is_simulator)),
     IncludeLaunchDescription(
       PythonLaunchDescriptionSource(
         PathJoinSubstitution([
