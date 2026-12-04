@@ -6,13 +6,15 @@ https://github.com/rolker/ben_project11/issues/35
 
 ## Context
 
+**Status.** Stage 1 is done (Implementation entry 867e647). At Checkpoint f0eb80b the owner chose "Zenoh for the sims"; Stage 2 below is rewritten for that. Stage 1 text and Appendices A-C are kept as the record and as the acceptance harness.
+
 `ros2 launch marine_simulation simulator_launch.py` (ben, Rolling) fails to bring Nav2 up in about 2 of 3 runs: bt_task_navigator's action clients do not find servers that exist, and lifecycle_manager_navigation aborts. Discovery timing under load is a guess, not a finding. This is a measure-then-fix issue, planned in two stages with a stop between them (host Checkpoint 6cfedd6, Issue Review 643aee1). The `map_tide` transform failure is counted in every run and matched to the #96 lifecycle signatures; the data decides whether it shares the fix (see the map_tide rule). `done_hover` timing is out of scope (deferred mission_manager command review).
 
 This revision follows the owner's DDS/RMW research (`/home/roland/project11/.notes/dds-rmw-discovery-research.md`, Checkpoint 2026-12-04 14:42: "Revise; install rmw_zenoh"). It adds a participant count, a composed-Nav2 configuration, a Zenoh configuration, a fixed Cyclone configuration and an optional SHM-off configuration, and conditions LOCALHOST on the count. Key research facts used: LOCALHOST discovery is capped at 32 participants per host in rmw_fastrtps 9.6.2 (not raisable from XML) and rmw_cyclonedds uses `MaxAutoParticipantIndex 32` in every range; Rolling's rmw_fastrtps 9.6.2 already waits up to 10 s for the client's reply reader (rmw_fastrtps#956), so on Rolling a lost reply shows as a slow transition rather than a dropped one; Nav2 strongly recommends `use_composition: True`, which ben turns off.
 
 Facts checked: `simulator_launch.py` sets `ROS_DOMAIN_ID` only when `enable_bridge` is true (default path leaves it alone), so a private domain set outside holds. Installed in /opt/ros/rolling: `fastdds`, ros-rolling-rmw-cyclonedds-cpp 4.2.3, and ros-rolling-rmw-zenoh-cpp 0.14.2 with zenoh-cpp-vendor 0.14.2 (`/opt/ros/rolling/lib/librmw_zenoh_cpp.so` and `lib/rmw_zenoh_cpp/rmw_zenohd` present, 2026-12-04 14:45; the sanity step checks again). Both default Zenoh configs (`share/rmw_zenoh_cpp/config/DEFAULT_RMW_ZENOH_{ROUTER,SESSION}_CONFIG.json5`) have `shared_memory.enabled: false`; the router listens on `tcp/[::]:7447`, sessions connect to `tcp/localhost:7447`. The machine has 20 cores, load 0.2 idle. ben's `config/nav2_params.yaml` has `bt_task_navigator.wait_for_service_timeout: 1000`. The installed ben_project11 (`rolling/platforms/install/ben_project11`, share only) has launch files identical to this branch.
 
-## Stage 1: measurements (read-only toward other repos; no code change here)
+## Stage 1: measurements (done; results in 867e647 and `results/`)
 
 **Timeout measured.** All runs use ben's committed `wait_for_service_timeout: 1000` (the issue's 2-of-3 figure was at 5000 ms; 3 of 3 failed at 1000 ms). The harness records the value read from the installed params file in every row.
 
@@ -67,72 +69,110 @@ Per run (all as code in Appendix A): Rolling chain sourced by hand (/opt/ros/rol
 
 **Then stop.** A progress.md entry with the results table (config, load condition, valid runs, void runs, passes, `pindex` count, median seconds to active, stall servers, participant count, gap median/max and runs with 9 s or more, map_tide count and match, load and PSI ranges, versions, timeout), then the owner decides the fix and the owning repository at a checkpoint.
 
-## Stage 2: the fix (conditional; chosen at the checkpoint)
+## Stage 2: the ben standalone sim on rmw_zenoh_cpp by default
 
-| If | Fix | Owner |
-|---|---|---|
-| `compose` clears 20 of 20 | Commit Appendix C's edit to `launch/ben_core_launch.py` and `launch/navigation_launch.py` (and settle the collision_monitor remapping) | ben_project11, this issue |
-| LOCALHOST variant or discovery server clears 20 of 20 | Set it at the widest level that works: the environment (workspace-level) or `simulator_launch.py` (marine_simulation), so the 4-boat demo gets it too; not ben params. LOCALHOST only with the count recorded under 32 | unh_marine_simulation or workspace; file a linked issue there |
-| `cyclone` or `zenoh` clears 20 of 20 | An RMW choice is a fleet decision (the boat runs Zenoh per host, the operator went back to Fast DDS); the result is reported for it, and the owner decides whether the sim switches | owner |
-| Idle (config 2) passes and loaded runs fail with all settings | Load-sensitivity: activation ordering (navigator last, in `launch/navigation_launch.py` here) or lifecycle_manager parameters | ben_project11 |
-| Only partial improvement | Lifecycle_manager parameters from Nav2 9113449e: `autostart`, `node_names`, `bond_timeout` (4.0 s), `service_timeout` (5.0 s), `bond_respawn_max_duration` (10.0 s), `attempt_respawn_reconnection` (true). BT side: `wait_for_service_timeout` (1000 ms) and `default_server_timeout` (20 ms). No other parameter is assumed. A timeout raise alone is rejected | ben_project11 |
-| Jazzy also fails | Not Rolling-specific; the fix is a discovery or ordering fix, not an upgrade fix | as above |
-| Nothing helps | Step back and report; do not stack workarounds | owner |
+**Decision (Checkpoint f0eb80b, on Stage 1 results 867e647): "Zenoh for the sims".** The sim runs on rmw_zenoh with a router, as the field boat does on Jazzy. Compose and Cyclone were not chosen. The BT-load crash guard went to rolker/unh_marine_navigation#131 and is not in this issue. Stage 1's evidence: `zenoh` passed 10/10 in the series and 20/20 in the confirmation (median 11.2 s to active, no `map_tide`-absent run, router up in every row), and was immune to the Fast DDS SHM fault.
 
-Acceptance: 20 of 20 runs at the same load condition as the baseline, at the committed 1000 ms. After a shared-level fix, run the 4-boat demo and `launch_manager_proto` tests and add a pointer on simulation#96. If the timeout changes, check other Nav2 param files with `wait_for_service_timeout`.
+### 1. How the RMW is selected
+
+**What the field does (checked 2026-12-04 on gitcloud `field/unh_echoboats_project11` jazzy f0853f7, newer than GitHub; gitcloud `field/ben_project11` jazzy has no RMW setting at all, so ben's field configuration says nothing here):**
+- Boat: `bizzyboat_project11/scripts/start_tmux_project11.bash` exports `RMW_IMPLEMENTATION=rmw_zenoh_cpp` in the script and in every tmux window, starts `ros2 run rmw_zenoh_cpp rmw_zenohd` in the first window ("must be up before any ROS node connects"), sleeps 2 s, then launches. No launch file sets the RMW. `bizzyboat_project11/package.xml` has `<exec_depend>rmw_zenoh_cpp</exec_depend>`.
+- Operator bench: `start_tmux_operator_bridge.bash` does the same (Zenoh plus router).
+- Operator station: `start_tmux_operator_project11.bash` went back to `rmw_fastrtps_cpp` with LOCALHOST on 2026-06-18, after "rmw_zenoh_cpp build skew caused 'invalid qos keyexpr' liveliness aborts (SIGABRT) that crashed CAMP". The boat and the operator are separate graphs joined by udp_bridge, so the mix is safe there.
+- unh_marine_autonomy `docs/launch_manager.md` (design, not built) models the router as its own group (`zenoh`, `ready: {tcp_port: 7447}`) that every other group requires, with `RMW_IMPLEMENTATION: rmw_zenoh_cpp` in the host environment.
+
+**So the RMW is set in the environment by the operator script, not by a launch file.** A launch file cannot set it reliably: launch_ros's own node (the one `sea_surface_estimator_launch.py`'s `LifecycleTransition` uses to configure and activate the estimator) is created by `get_ros_adapter()` on first use, from whatever `os.environ` holds then, so a `SetEnvironmentVariable` works only if it happens to run first. If the launch process and its nodes differ, the estimator never gets its transitions and `map_tide` is missing: mixing RMWs in one graph does not work. This repo gets the boat's pattern:
+- **New `scripts/start_ben_sim.bash`** (installed to `lib/ben_project11`, run as `ros2 run ben_project11 start_ben_sim.bash [launch args]` from a shell with the Rolling chain sourced). It: (a) checks `rmw_zenoh_cpp` and `marine_simulation` resolve (`ros2 pkg prefix`), else exits 2 naming the missing one; (b) `export RMW_IMPLEMENTATION=rmw_zenoh_cpp`, saying so if it replaces another value; (c) ensures the router (part 2); (d) runs `ros2 launch marine_simulation simulator_launch.py "$@"` in the foreground, not `exec`, so its EXIT trap runs. The header says how to talk to the sim from another shell (below). Running `ros2 launch marine_simulation simulator_launch.py` directly is still possible and is the opt-out (Fast DDS, with this issue's stall).
+- **Guard in `launch/ben_core_launch.py`:** an `OpaqueFunction`, only when `is_simulator` is true, that logs a warning when `RMW_IMPLEMENTATION` is not `rmw_zenoh_cpp` ("the ben sim is meant to run on rmw_zenoh_cpp: start it with `ros2 run ben_project11 start_ben_sim.bash`; on Fast DDS Nav2 bringup stalls, ben_project11#35"). A warning, not a refusal, so the Stage 1 harness's other configurations still launch. The real boat (`is_simulator` false) is untouched. The check is a module-level function so a test can call it.
+
+**CAMP.** The sim's own CAMP is started by `sim_operator_launch.py` inside the same launch, so it inherits Zenoh. To command the simulated boat from a CAMP (or `ros2` CLI, rviz) started separately on the same host: `export RMW_IMPLEMENTATION=rmw_zenoh_cpp`, the same `ROS_DOMAIN_ID` as the sim (unset by default), no other setting: the default session config connects to the router at `tcp/localhost:7447`. A shell left on Fast DDS sees nothing. Use `--no-daemon` or `ros2 daemon stop` after switching, since a daemon started under another RMW may answer. With `enable_bridge:=true` the operator group runs on domain 1 and talks to the boat through udp_bridge; both domains share the one router (Zenoh maps the domain to a key prefix). CAMP on another host is not covered (that needs router-to-router `connect`; follow-up). The field's "invalid qos keyexpr" aborts came from build skew between rmw_zenoh builds; on Rolling every process loads the one apt build (ros-rolling-rmw-zenoh-cpp 0.14.2, no source build in the manifest), and every Stage 1 `zenoh` run started CAMP and passed bringup. Whether CAMP logged Zenoh errors there was not checked (those logs are gone), so the hand run checks CAMP's output for `keyexpr` or liveliness errors.
+
+### 2. The router
+- **Who starts it:** the script, when none is listening on 7447; one router per host, as on the boat. It checks with `ss -Hltn 'sport = :7447'`. If the port is free it starts `ros2 run rmw_zenoh_cpp rmw_zenohd` under `setsid` (so Ctrl-C to the launch does not reach it), logs to `${ROS_LOG_DIR:-$HOME/.ros/log}/rmw_zenohd_<timestamp>.log`, waits up to 10 s for the port to listen (as the Stage 1 harness did), else exits 3 with the log's last lines.
+- **Already running:** the script reuses it and says so. Checked here (2026-12-04, rmw_zenohd 0.14.2, private port): a second `rmw_zenohd` on a held port logs `Address already in use`, prints `Error opening Session!` and exits 1, and the first keeps serving. So two routers cannot fight over a port; the script only avoids the noisy failed start. A port held by something that is not a router shows up as `Unable to connect to a Zenoh router` in the launch log.
+- **Lifetime:** a router the script started is stopped by its EXIT trap after the launch has exited (SIGINT, 5 s, then SIGKILL); a reused router is left alone. Sims on other domains sharing a router this script started lose it when this sim exits (open question).
+- **Config:** the installed 0.14.2 defaults, no override: router listens on `tcp/[::]:7447`, sessions connect to `tcp/localhost:7447`, multicast scouting off, shared memory off (both `DEFAULT_RMW_ZENOH_{ROUTER,SESSION}_CONFIG.json5`), `ZENOH_ROUTER_CHECK_ATTEMPTS` unset (one check; the script has already waited for the port). Same as the boat. The router's listen on all interfaces is the boat's setting too; no remote session connects unless configured to.
+
+### 3. Rolling and Jazzy
+- rmw_zenoh is released for Rolling (0.14.2 installed here), Jazzy (rosdistro `rmw_zenoh` release 0.2.13-1, Zenoh 1.10.1 since 0.2.12) and Lyrical. rosdep resolves the ROS package key `rmw_zenoh_cpp` on all three, so **`<exec_depend>rmw_zenoh_cpp</exec_depend>` in `package.xml`** is enough; CI's Jazzy job will install `ros-jazzy-rmw-zenoh-cpp` through its rosdep step. The manifest lists repositories, not system packages, so it needs no change.
+- Jazzy backport: the same commits to the `jazzy` branch, done by deadpool's agents (standing workflow). Rolling first.
+
+### 4. Acceptance
+1. **Measured proof:** the Stage 1 harness (Appendices A and B, unchanged) with configuration `zenoh` only, 20 rounds, on the Stage 2 build installed in `rolling/platforms`, at the committed `wait_for_service_timeout: 1000`: **20 of 20 bringups**. Machine not idle (as in Stage 1); load and PSI recorded per row. Void rows as in Stage 1 (router down, foreign participant) are replaced.
+2. **map_tide's separate rule:** every `map_tide`-absent row is classified with Stage 1's signatures. A run that fails only because the estimator stayed `inactive [2]` with no lost reply (cause (a), the lost `configuring`→`inactive` event) is listed apart: it is mru_transform's convergence problem, not a stall, and does not count against Zenoh. It is reported, and the host raises it with the owner as the separate mru_transform issue. Any other failure (a stall, a crash, a missing nav topic) counts.
+3. **The guard:** a unit test (below); and in the 20 `zenoh` rows the warning is absent (grep the launch logs).
+4. **By hand, one short mission, through the script:** from a shell with only the Rolling chain sourced and nothing on 7447, `ros2 run ben_project11 start_ben_sim.bash`; confirm the router was started, Nav2 active, then from the sim's CAMP (or, headless, `replace_task mission_plan` on `/ben/marine/mission_manager/command` with `piloting_mode` autonomous, as `marine_simulation/scripts/demo_boats_selftest.py` does) run a two-waypoint line and see the boat reach the end. From a second shell with `RMW_IMPLEMENTATION=rmw_zenoh_cpp`, `ros2 node list --no-daemon` shows `/ben/...` nodes (the separate-CAMP path). Ctrl-C: the router stops with the launch. Then start a router by hand first and rerun the script: it reuses it and leaves it running. Record each in the PR. CAMP defects seen on the way are noted, not fixed (deferred CAMP review).
+5. `colcon test --packages-select ben_project11` on Rolling, and CI's Jazzy job, pass.
+
+### 5. What this leaves out (follow-ups)
+- **map_tide estimator convergence** (cause (a)): mru_transform `sea_surface_estimator_launch.py`, the simulation#96 family. Separate issue, the owner's to file.
+- **Crash guard after a failed BT load:** rolker/unh_marine_navigation#131.
+- **Multi-boat sim** (goal 2, the 4-boat demo, `run_demo.sh` and `demo_boats_launch.py`): its own RMW setup and router.
+- **Other sim entry points that include `ben_core_launch.py`:** `gazebo_simulator_launch.py`, asv_sim `reduced_sim_launch.py`; and the bizzy platform (`sim_robot_launch.py platform:=bizzy`). They get the guard's warning but no script.
+- **CAMP on another host** talking to the sim (router-to-router `connect`).
+- **Composed Nav2** (Nav2's recommendation; not chosen) and the Fast DDS `/dev/shm` port-file fault seen in Stage 1.
+- **Jazzy backport** on deadpool.
 
 ## Files to Change
 
-Stage 1: none in the repo besides this plan and progress.md (the compose edit lives in a scratch prefix). Stage 2: decided after the results (candidates: `launch/ben_core_launch.py`, `launch/navigation_launch.py`, `config/nav2_params.yaml` here; `simulator_launch.py` in unh_marine_simulation; environment setup in the workspace).
+| File | Change |
+|------|--------|
+| `scripts/start_ben_sim.bash` | New (`chmod +x`): export Zenoh, ensure the router, launch `marine_simulation simulator_launch.py "$@"`, stop a router it started |
+| `CMakeLists.txt` | `install(PROGRAMS scripts/start_ben_sim.bash DESTINATION lib/${PROJECT_NAME})` |
+| `package.xml` | `<exec_depend>rmw_zenoh_cpp</exec_depend>`. No dependency on marine_simulation: marine_simulation already exec-depends on ben_project11, and the script checks for it at run time |
+| `launch/ben_core_launch.py` | Simulator-only RMW warning (`OpaqueFunction` calling a module-level check) |
+| `test/test_launch_and_config.py` | Tests for the check: warns for unset, `rmw_fastrtps_cpp`; silent for `rmw_zenoh_cpp`; silent when `is_simulator` is false. `bash -n` of the script |
+
+Stage 1 changed nothing in the repo; its harness stays in this plan's appendices.
 
 ## Prior Art
 
-The DDS/RMW research note (2026-12-04): Nav2's tuning guide (composition), rmw_fastrtps#956/#704/#842, rmw_cyclonedds#458, the rmw_zenoh README (router command, `ZENOH_CONFIG_OVERRIDE`), the echoboats field scripts (per-host Zenoh router on the boat). simulation#96 and its launch-manager fix (converge, do not command). Fast DDS discovery server and `ROS_AUTOMATIC_DISCOVERY_RANGE` used as documented. Rule of three for run counts, from the Issue Review. Nothing new is built.
+The field boat's start scripts (gitcloud echoboats jazzy: env export plus router first, `exec_depend rmw_zenoh_cpp`), unh_marine_autonomy `docs/launch_manager.md` (router as a group with a TCP-port readiness check), the rmw_zenoh README (`ZENOH_ROUTER_CHECK_ATTEMPTS`, default configs), the Stage 1 harness's router start and port wait, and the DDS/RMW research note. Taken: the boat's pattern, defaults unchanged. Rejected: setting the RMW in a launch file (ordering with launch_ros's own node), starting the router from the launch (nodes would race it), a private port (the boat uses 7447).
 
 ## Serves
 
-None recorded: ben_project11 has no goals or design document. Context: the ben sim on Rolling is the owner's goal 1.
+None recorded: ben_project11 has no goals or design document. Context: the ben standalone sim on Rolling is the owner's goal 1.
 
 ## Design Picture
 
-No change to the design picture in Stage 1. A shared discovery or RMW setup in Stage 2 may touch unh_marine_autonomy `docs/launch_manager.md`; that is a question for the owner.
+ben_project11 has no design document. The sim's middleware becomes rmw_zenoh with a per-host router, matching the boat. unh_marine_autonomy `docs/launch_manager.md` already describes the router as a group; no change there.
 
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
-| Verify before claiming | Discovery is a hypothesis; every configuration has a command, a run count, recorded load, versions and participant count; Zenoh flags come from the README and installed configs |
-| Know whether it works | 10 runs to rule out, 20 of 20 to accept, matched load; void rows and `pindex` kept apart from failures |
-| Put each thing at the level it applies to | Compose in ben_project11; discovery settings at the widest working level; RMW choice to the owner as a fleet question |
-| Small steps | Stop at the first explaining configuration; map_tide counted, not chased |
-| Leave in a project only what it chose to carry | Harness, compose prefix, logs and CSVs stay in scratch |
-| Only what's needed | No retry or ordering code unless settings leave a stall |
+| Verify before claiming | Field practice read from gitcloud, not assumed; the router-already-running case checked by a run; acceptance is 20/20 measured plus a hand run |
+| Put each thing at the level it applies to | RMW in the sim's start script, not in ben's launch (the boat's launch stays RMW-neutral); multi-boat and other entry points left to their own work |
+| Only what's needed | Installed defaults, no port or config knob, warning rather than new launch logic |
+| Small steps | One PR here; the crash guard and map_tide are elsewhere |
 
 ## ADR Compliance
 
 | ADR | Triggered | How addressed |
 |---|---|---|
 | 0013 | Yes | Plan Authored and results as progress.md entries via persist |
-| 0014 | Yes | Phase handoff; the stop is a checkpoint |
-| 0001 / 0017 | Maybe | Only if the fix moves a shared discovery or RMW setup |
+| 0014 | Yes | Phase handoff; checkpoint f0eb80b recorded the decision |
+| 0001 / 0017 | No | No shared workspace setup changes; the script lives in this repo |
 
 ## Consequences
 
 | If we change... | Also update... | Included? |
 |---|---|---|
-| Nav2 composed in ben | `use_respawn` no longer covers Nav2 servers; collision_monitor remapping settled | Yes, Stage 2 |
-| Discovery setting or RMW at shared level | 4-boat demo, launch_manager_proto tests, simulation#96 pointer | Yes, Stage 2 |
-| wait_for_service_timeout | Other Nav2 param files | Yes, Stage 2 |
+| Sim RMW to Zenoh | A separately started CAMP or `ros2` CLI must export `RMW_IMPLEMENTATION=rmw_zenoh_cpp` (script header) | Yes |
+| `exec_depend rmw_zenoh_cpp` | Jazzy CI installs it via rosdep; field ben installs gain the package | Yes (CI run) |
+| `ben_core_launch.py` | Other sim entry points that include it get the warning | Yes (warning only); scripts for them are follow-ups |
+| Jazzy branch | Same change backported by deadpool | No: follow-up |
 
 ## Open Questions
 
-- Install `stress-ng`? Needed only if idle runs do not reproduce the stall.
-- Run the Jazzy baseline (and its optional `service` profile extra) on deadpool? (owner's request only)
-- Include `shmoff` in the rotation? (optional; default out unless asked)
+- **Where the entry point lives.** Asked for here; but `simulator_launch.py` and the other platforms' and the multi-boat sims are in unh_marine_simulation, and the script launches marine_simulation (a reverse runtime dependency, not declared). Keep it in ben_project11, or put a platform-neutral script in marine_simulation later?
+- **Router lifetime.** Default: stopped on exit when the script started it, reused and left alone otherwise. Or a persistent per-host router (a systemd user unit), closer to the launch_manager design?
+- **Warning or refusal** when the ben sim starts on another RMW? Default: warning.
+- **Host-wide `RMW_IMPLEMENTATION=rmw_zenoh_cpp`** in `~/.bashrc` on the development machine, so every shell (CLI, CAMP, tests) matches? Default: no; the script and its header only.
 
 ## Estimated Scope
 
-Stage 1: one measurement session (about 2.5 hours wall idle), no PR. Stage 2: one PR, repository per results.
+Stage 2: one PR in ben_project11 (about 5 files), then the 20-run `zenoh` acceptance (about 35 min) and the hand run. Jazzy backport separately.
 
 ## Appendix A: one run (`run_nav2_stall.sh <config> <run-id> <out-dir> [load-label]`)
 
