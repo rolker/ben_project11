@@ -80,3 +80,50 @@ The measurements decide this. If a discovery setting fixes it, the fix goes at t
 **Plan**: `.agent/work-plans/issue-35/plan.md` at `7e5375e`
 
 Two-stage plan. Stage 1 measures five configurations (baseline at matched load 7, idle, ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST, Fast DDS discovery server, optional Cyclone which is not installed) with a harness kept as Appendix A in the plan (scratch copy, not in scripts/), 10 runs to rule out and 20 of 20 to accept, about 2 hours wall, then stops for the owner's checkpoint; the Jazzy baseline is an owner-requested deadpool step. Stage 2 is a conditional fix table using real Nav2 9113449e lifecycle_manager and BT parameters, with the owning repository named after the results.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 13:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #35 — Ben sim on Rolling: Nav2 bringup stalls in 2 of 3 runs
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `7e5375e`
+**Branch**: `feature/issue-35`
+**Repository**: rolker/ben_project11
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Measure, stop, then fix; Stage 2 repository named after results, as the checkpoint decided. |
+| Issue alignment | Good | Every Issue Review action is addressed (hypothesis framing, 10/20 counts, load recorded, owner-named repo, Jazzy step off the critical path, map_tide counted). Serves: "None recorded: ben_project11 has no goals or design document. Context: the ben sim on Rolling is the owner's goal 1." Accepted (no project goals to cite). |
+| File targeting | Good | Stage 1 commits nothing but plan and progress; Stage 2 candidates listed. |
+| Consequences | Good | Shared-level fix -> 4-boat demo, launch_manager_proto tests, simulation#96 pointer; timeout -> other param files. |
+| Principle alignment | Needs work | "Verify before claiming": the harness would record some results wrongly (findings 1-4) and the series has no gate that the baseline reproduces the stall (finding 6). |
+| ADR compliance | Good | 0013/0014 as stated; 0001/0017 only if a shared discovery setup moves. |
+| ROS conventions | Needs work | Discovery-server setup is right in substance for Fast DDS 3.6.3 but drop the deprecated `-i 0`; the Fast DDS version command names a package that does not exist on Rolling (finding 1). |
+
+### Findings
+
+1. **[Harness: versions]** `dpkg -l ros-rolling-fastrtps` finds nothing: on this machine the package is `ros-rolling-fastdds` 3.6.3 (rmw is `ros-rolling-rmw-fastrtps-cpp` 9.6.2). Jazzy is still `ros-jazzy-fastrtps` (2.14). Also replace `ros2 doctor --report` with `echo ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}` plus the rmw dpkg line: the doctor creates a node and may start a ros2 daemon on a measurement domain.
+2. **[Harness: teardown]** `kill -INT` then a fixed `sleep 5` then `kill -KILL` cuts across ros2 launch's own SIGINT -> 5 s -> SIGTERM -> 5 s escalation, so most runs end in SIGKILL, which leaves Fast DDS shared-memory segments (/dev/shm already holds 335 `fast*` entries). Domains 61-70 are reused by every configuration, so a survivor from one series sits on the next series' domain. "Remove stray ... processes" is prose only. Make it code: poll for the process group to exit (up to about 15 s), then KILL; then check that no process carries this run's `ROS_DOMAIN_ID` (scan `/proc/*/environ`) and abort the series if one does; run `fastdds shm clean` between runs. (The `setsid` + `$!` process-group handling itself is correct: in a non-interactive script the background child is not a group leader, so setsid does not fork and `$!` is the group id.)
+3. **[Harness: result classes]** A launch that exits or crashes before either log line is recorded as `timeout,180`. Record it as `exited` with the real elapsed time and the exit status, and do one final grep after the loop (the pass line can land in the last second). Pass/fail strings are confirmed against Nav2 9113449e: `Managed nodes are active` (lifecycle_manager.cpp:391, wrapped in ANSI codes by `message()`, grep still matches; lifecycle_manager_navigation is the only lifecycle manager in this launch path), `Failed to bring up all requested nodes. Aborting bringup.` (:387) and `Failed to configure all requested nodes. Aborting bringup.` (:402, also caught by the `Aborting bringup` alternative), and `"%s" action server not available after waiting for %.2fs` (bt_action_node.hpp:130). The "check against a real failing log first" step can be kept as a sanity check, not a blocker.
+4. **[Harness: record]** Write the configuration's environment into each row (`ROS_AUTOMATIC_DISCOVERY_RANGE`, `ROS_DISCOVERY_SERVER`, `RMW_IMPLEMENTATION`, the Nav2 `wait_for_service_timeout` used) so a leaked variable from the previous series shows. Add a CSV header; quote the `stall` field (it contains `"`); drop the unused `tf`. bash -n passes; shellcheck is not installed.
+5. **[Load method]** Six `yes` loops are a weak and ambiguous stand-in. (a) 6 busy cores of 20 is CPU-only and leaves 14 cores free, unlike a parallel build (CPU plus memory plus I/O). (b) The issue's "about 7" probably included the sim itself, which adds its own load, so 6 loops plus the sim is not "matched". (c) The 1-minute load average read before launch and after teardown misses the 30-60 s bringup window entirely. Suggest: sample `/proc/loadavg` and `/proc/pressure/cpu` and `/proc/pressure/io` once a second during each run (PSI shows contention, load does not); run the L0 baseline first; add synthetic load only if L0 does not reproduce, and then prefer `stress-ng --cpu N --vm 2 --io 2` (or a real colcon build) at nice 0, with a trap that kills it. Six `yes` loops for 2 hours on 20 cores with 56 GB free is harmless to the machine, but the owner working on it during the series perturbs the data; say so in the results.
+6. **[Statistics]** "Rule out at the first failure in 10, accept at 20/20" is coherent (any failure in 20 would also fail acceptance; 20/20 bounds the failure rate under about 14%). Missing: a gate that the baseline reproduces the stall. 10 baseline runs give a wide interval (7/10 -> about 35-93%), adequate only if the rate is high. Require at least 3 failures in 10 at the matched load before any configuration is judged; if the baseline reproduces less, stop and report rather than run 20/20 against a rate that is not shown. State the timeout used: the issue's 2-of-3 was at 5000 ms, ben's committed value is 1000 ms (3/3 failed); measure at the committed 1000 ms and say so. Run the configurations interleaved (round-robin, run k of each config in turn) rather than in blocks, so time and load drift do not line up with configuration. Config 2 (L0) clearing 10/10 is a cause finding, not a fix to take to 20/20; the "stop early" rule should exclude it. "A timeout raise alone is rejected (5000 ms already failed)" rests on 3 runs; keep it as a rule from the Issue Review (hides the cause), not as a measured result.
+7. **[Discovery server]** Correct for Fast DDS 3.6.3: `fastdds discovery -p 11811` (the CLI marks `-i` deprecated; drop it), `ROS_DISCOVERY_SERVER=127.0.0.1:11811` exported to the launch, `ROS_SUPER_CLIENT=true` plus `ros2 daemon stop` only for by-hand CLI. Lifecycle and action service calls inside the launch are between ordinary clients, which the server matches to each other, so they work. Start the server per run rather than per series: participants SIGKILLed in one run stay in the server's database until their lease expires and are relayed to the next run's clients. Unset `ROS_AUTOMATIC_DISCOVERY_RANGE` for config 4. Domain ID does not partition discovery-server discovery; harmless here with one run at a time.
+8. **[Stage 2 parameters]** All confirmed in Nav2 9113449e: lifecycle_manager.cpp:51-59 `node_names`, `autostart` (default false), `bond_timeout` 4.0, `service_timeout` 5.0, `bond_respawn_max_duration` 10.0, `attempt_respawn_reconnection` true (plus `bond_heartbeat_period` 0.25, not listed); bt_action_server_impl.hpp:161-168 `default_server_timeout` 20, `wait_for_service_timeout` 1000. Note that the stall is in `BtActionNode::createActionClient` (bt_action_node.hpp:128), which only `wait_for_service_timeout` governs; the lifecycle_manager timeouts act on the change_state calls, not on this wait.
+
+### Summary
+
+The plan is the right shape and answers the Issue Review. The harness needs small fixes before it is run (version package name, coded teardown and domain check, an `exited` class, env per row), and the series needs a baseline-reproduces gate, interleaved order and better load evidence; the synthetic load should be secondary to an L0 baseline with PSI sampling.
+
+### Recommended Actions
+
+- [ ] Fix the Fast DDS version command (`ros-rolling-fastdds`) and replace `ros2 doctor --report`.
+- [ ] Code the teardown: wait for the group, then KILL, then check no process holds the run's domain, `fastdds shm clean` between runs.
+- [ ] Record `exited` separately from `timeout`; final grep after the loop; env and timeout per row; CSV header and quoting.
+- [ ] Sample load and PSI (cpu, io) once a second during each run; run L0 baseline first; use synthetic load only if needed, `stress-ng` CPU+VM+IO in preference to `yes`, killed by a trap.
+- [ ] Add a baseline gate (at least 3 failures in 10 at the measured load, at the committed 1000 ms) before judging configurations; interleave configurations; exclude config 2 from the 20/20 step.
+- [ ] Discovery server: drop `-i 0`, start it per run, unset `ROS_AUTOMATIC_DISCOVERY_RANGE` for config 4.
