@@ -277,3 +277,11 @@ All six fb644df findings are closed and nothing in the changed code would record
 **Decided-by**: host (orchestrator: Plan Review e7149eb ready, 0 must-fix; its three suggestions (void rows whose domain_check is not clean; map_tide rule on sea_surface_estimator/change_state entries only; count respawned-estimator rows separately) go to the implementer for the sanity-check run. Implementation waits on a rebuild of the hosted Rolling layers: their install predates nav#128/#129, so the series would measure the old Nav2 packages)
 **After**: plan
 **Decision**: proceed
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 14:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner ("before continuing with 35, do some research about the various DDS and RMW implementations and how others are dealing with similar issues"; then, on the research in /home/roland/project11/.notes/dds-rmw-discovery-research.md: "Revise; install rmw_zenoh (Recommended)")
+**After**: plan
+**Decision**: revise
