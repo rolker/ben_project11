@@ -372,3 +372,142 @@ The plan is ready for Stage 1. The compose edit makes the composed graph match t
 **Decided-by**: owner ("I don't want to stop working on other things so either accept a non idle machine or postpone the test"); host chose: accept a non-idle machine. The idle configuration and the idle-load precondition are dropped; rotation spreads the owner's load across configurations and per-run PSI records it; the baseline-reproduces gate (>=3/10) stands; if base does not reproduce, stop and report (no stress-ng)
 **After**: plan
 **Decision**: proceed
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 18:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Scope**: Stage 1 of `.agent/work-plans/issue-35/plan.md` (6bd4c67): the measurements. No fix is implemented. Raw CSVs, summaries, harness diffs and hang snapshots are in `.agent/work-plans/issue-35/results/`.
+
+### What ran
+- **Sanity runs:** `base`, `compose`, `cyclone` and `zenoh`, then `base` and `compose` again on the fixed harness.
+- **Ruling-out series:** 10 rounds of `base`, `compose`, `compose_localhost`, `dserver`, `cyclone` and `zenoh`, rotated (runs 1-60, 15:00-15:47).
+- **Confirmation:** 20 rounds of `compose`, `compose_localhost`, `cyclone`, `zenoh` and `base` (the control), rotated (runs 101-200, 15:48-18:19). All four candidates had 10 of 10 in the series.
+- **Conditions:** the machine was not idle (owner's decision). Load, PSI, versions and timeout were recorded per run: `wait_for_service_timeout` 1000 ms, Fast DDS 3.6.3, rmw_fastrtps 9.6.2, rmw_cyclonedds 4.2.3, rmw_zenoh 0.14.2.
+- **Not run:** no Jazzy baseline, no `shmoff`, no stress-ng.
+
+**LOCALHOST decision.** `base` launches 32 processes. With the launch process, that is 33 participants: every domain holder maps an RMW library (`rmw_procs` 32-33). That is over the 32-participant LOCALHOST cap, so `localhost` was dropped. `compose` has 23 processes and 24 participants, so `compose_localhost` was run.
+
+### Results: ruling-out series (10 per configuration)
+
+| config | pass | fail | crash | timeout | void | median s to active | stalled server (crash) | procs / participants | max gap median / max (step) | map_tide-absent: runs with a fatal absence | load1 max | CPU PSI10 max | IO PSI10 max |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base | 0 | 1 | 9 | 0 | 0 | - | hover x8, follow_path x1 | 32 / 33 | 4.6 / 60.0 (Activating controller_server) | 1 (run 1: estimator `inactive [2]`) | 2.6-18.7 | 6.0-9.6 | 0.8-5.0 |
+| compose | 10 | 0 | 0 | 0 | 0 | 11.2 | - | 23 / 24 | 6.1 / 7.1 | 0 | 2.1-14.7 | 4.0-6.7 | 0.4-5.2 |
+| compose_localhost | 10 | 0 | 0 | 0 | 0 | 11.2 | - | 23 / 24 | 6.0 / 8.4 | 0 | 1.4-11.0 | 4.0-6.9 | 0.8-4.3 |
+| dserver | 4 | 0 | 6 | 0 | 0 | 50.4 | hover x5, compute_sonar_coverage_path x1 | 32 / 33 | 6.6 / 44.1 | 0 (3 passes slowed 30-44 s) | 1.9-11.5 | 4.5-5.9 | 1.1-4.7 |
+| cyclone | 10 | 0 | 0 | 0 | 0 | 11.2 | - | 32 / 33 | 5.8 / 6.0 | 0 | 2.4-13.3 | 4.1-6.9 | 0.8-3.0 |
+| zenoh | 10 | 0 | 0 | 0 | 0 | 11.2 | - | 32 / 33 | 6.2 / 6.5 | 0 | 2.9-13.6 | 4.1-6.0 | 0.6-5.9 |
+
+Gate: `base` failed 10 of 10, well past the 3 needed. No `pindex` rows. The `zenoh` router was up in every run.
+
+### Results: confirmation (20 per configuration)
+
+| config | pass | fail | timeout | crash | rows with the SHM-hang signature | outside those rows |
+|---|---|---|---|---|---|---|
+| cyclone | **20** | 0 | 0 | 0 | 0 | 20/20 pass |
+| zenoh | **20** | 0 | 0 | 0 | 0 | 20/20 pass |
+| compose | 6 | 14 | 0 | 0 | 14 (all 14 fails) | 6/6 pass |
+| compose_localhost | 5 | 15 | 0 | 0 | 15 (all 15 fails) | 5/5 pass |
+| base | 0 | 1 | 15 | 4 | 15 (all 15 timeouts) | 0/5 pass (1 fail, 4 crash) |
+
+- **Cyclone and Zenoh** are clean: 30 of 30 each over series and confirmation, median 11.2 s to active.
+- **`compose` and `compose_localhost`** are not confirmed by the plan's rule: they have fails. But every one of those fails falls in the confounded window described below, and both are unbeaten outside it (16/16 and 15/15).
+
+### Failure classes found (from the logs)
+1. **The issue's stall (`hover` stall, then a crash).** bt_task_navigator's activate builds the BT. A client's 1 s wait (`"hover" action server not available after waiting for 1.00s`, occasionally `follow_path` or `compute_sonar_coverage_path`) fails, although `/ben/hover` has existed since behavior_server's configure about 7 s earlier.
+   - `TaskNavigator::activate()` then calls `attachToTree()` and `buildLoggers()` on the tree that failed to load. `BT::Groot2Publisher` throws, and `std::terminate` aborts bt_navigator (exit -6).
+   - lifecycle_manager waits on `change_state` with no bound, so bringup hangs instead of logging `Aborting bringup`.
+   - The harness classifies this as `crash` (a new class).
+   - Seen in `base` (fastrtps, SUBNET) and `dserver` only. Never seen in composed Nav2, Cyclone or Zenoh.
+2. **`map_tide` absent, cause (a): estimator configured but never activated.**
+   - Runs `base` 1 and `base` 121. The estimator is `inactive [2]`, and `reply_lost`, `change_state_abandoned` and `sse_died` are all empty.
+   - launch_ros `LifecycleTransition` sends ACTIVATE only when its `/transition_event` subscription sees `configuring`→`inactive` (launch_ros `lifecycle_transition.py`). If that subscription is not yet matched when configure finishes, the event is lost and activate is never sent.
+   - controller_server's activate then times out on `ben/base_link`→`ben/map_tide` after 60 s, and lifecycle_manager aborts. This is the issue's run-1 `map_tide` failure. It is the same family as simulation#96: a one-shot transition that does not converge. The mechanism differs: an event lost, not a reply lost.
+3. **`map_tide` absent, cause (b): mru_transform's nav topics are not in the graph.**
+   - mru_transform polls `get_topic_names_and_types()` once a second for `/ben/sensors/nav/position`, and logs `Unknown position topic type` throttled to every 30 s.
+   - In `dserver` runs 19, 50 and 55 the topic appeared 30-44 s late, giving slow passes.
+   - Every confirmation fail of `compose` and `compose_localhost` (29 rows) is this cause, with asv_sim, the publisher, silent for the whole run. See the SHM confounder.
+4. **Run-wide hang at participant setup (SHM confounder).** From 15:51:44 every Fast DDS configuration was hit.
+   - **Base symptom:** 20 of 32 processes print nothing for 180 s, lifecycle_manager never logs `Creating`, and the estimator query hangs too. Rows are `timeout` with no open step.
+   - **Composed symptom:** in compose runs it shows as cause (b), because the silent set includes asv_sim.
+
+### SHM confounder (coordinator's request)
+**/dev/shm at 16:00:** 2,096 entries, 1,033 of them `fastdds_port*`.
+- Most are per-domain port files of these runs (20-33 per DDS domain 60-99). The plan's teardown runs `fastdds shm clean` (no `--force`) after every run, and the files stay. I did not clean /dev/shm by hand, and the rotation was not changed.
+
+**A shared, truncated port segment:**
+- Participants of every domain on this host open the same ports `fastdds_port7000`-`7025`. Their `_el` lock files are touched at each run start.
+- `/dev/shm/fastdds_port7013` is **0 bytes**, where healthy port files are 52,400 bytes. It was created at 15:51:44.
+
+**How the hung processes show it:**
+- 13 snapshots of hung runs were taken with per-thread `wchan` and fds (`results/hang_snapshots/`). gdb is not installed and ptrace_scope is 1, so no stacks.
+- The stuck processes all hold `fastdds_port7013` open: joint_state_publisher, command_bridge, mission_manager, platform_send, s57_grids, asv_sim, mbes_sim, cube_bathymetry, joy_to_helm and CAMP. Exactly the silent set.
+- Their main threads are in `hrtimer_nanosleep`, a sleep-and-retry loop, with DDS threads alive and no ROS log file created.
+
+**Timing:**
+- In the series (15:00-15:47): 0 such rows.
+- In the confirmation: 44 rows. Every Fast DDS run that started after 15:51:44 (runs 127-200) is hit. The gap from 15:54 to 16:38 is run 130's hung query, not clean runs.
+- Cyclone and Zenoh have 0. They do not use Fast DDS SHM.
+
+**What this means for #35:**
+- The SHM hang is not the issue's stall. Every `base` and `dserver` stall in the series is class 1: all processes started and logged, the graph was complete, and the run failed a 1 s wait at 13-45 s (the backtrace dump inflates some).
+- None of them looks like an SHM-setup hang.
+- From about 15:52 on, though, the SHM hang is a confounder in every Fast DDS row, so those rows say nothing about discovery.
+- A private domain does not isolate SHM. The 7000-range ports are shared by all domains, which fits another agent's launch hanging at the same time.
+
+### Activation gaps
+- The longest step in every configuration is `Activating controller_server`: 4.6-6.2 s median in passes. It waits for `map_tide` at startup, so it is the same in every configuration and is not the #956 block. With `map_tide` missing it is 44-60 s.
+- The next longest step anywhere is `Activating planner_server` at 3.97 s. No other step exceeds 0.6 s.
+- There are no 9-10 s steps, so there is no sign of rmw_fastrtps#956's `send_response` block.
+- **Per-step comparison:** passing `base` runs are the comparison set, but `base` never passed in the series (and once in the sanity runs). So the comparison used all passing runs (`results/series_summary.md`). Only `base` run 48 (planner_server 4.0 s) and `dserver` run 40 (1.0 s) exceed every pass on a step other than controller_server's activate.
+
+### What the data shows and does not show
+**Shows:**
+- The stall is Fast DDS-specific under this launch.
+- Composition removes it: all 31 composed runs outside the SHM-hang rows passed (20 series, 11 confirmation), and every composed run after 15:52 hit the SHM fault.
+- Cyclone and Zenoh remove it: 30 of 30 each, including through the SHM fault.
+- A discovery server makes it no better (6/10 crashes) and delays the nav topics.
+- The stalled client is created at activate and waits 1 s. That is consistent with new endpoint matching under Fast DDS taking more than 1 s for a separate participant (`base` load1 2.6-18.7).
+- The `map_tide` failure has two causes: a lost transition event (2 runs) and missing nav topics. In this data neither is a lost `change_state` reply.
+
+**Does not show:**
+- **The exact Fast DDS mechanism** (SEDP latency, SHM or UDP) behind class 1. No `shmoff` run was made.
+- **Composed Nav2 at 20 of 20:** its confirmation was invalidated by the SHM fault, not failed by the stall.
+- **Whether idle load would change the rates.**
+- **Jazzy.**
+- **Proof that port 7013 caused the hangs:** that rests on file times, open handles and `wchan`, not stacks.
+
+### Candidate fixes (options for the owner; none implemented)
+1. **Compose Nav2 in ben** (`launch/ben_core_launch.py`, `launch/navigation_launch.py`, Appendix C's edit). Owner: **ben_project11**, this issue.
+   - Evidence: 0 stalls in 31 composed runs outside the SHM-hang rows.
+   - Needs a clean 20/20 re-run after /dev/shm is fixed.
+   - Leaves classes 2 and 3 (`map_tide`) for Fast DDS.
+2. **Switch the sim RMW to Cyclone or Zenoh.** Owner: the owner, as a fleet decision.
+   - Evidence: 30/30 each, and immune to the SHM fault.
+   - Zenoh matches the boat's per-host router.
+3. **Stop the crash after a failed BT load.** Owner: **unh_marine_navigation** (`marine_nav_bt_task_navigator/src/task_navigator.cpp:118`, `activate()`).
+   - Fix: return false or skip `attachToTree`/`buildLoggers` when the default tree did not load, so bringup aborts cleanly instead of `std::terminate`.
+   - A second crash in the same area, seen only in the void runs: on a configure failure, `on_cleanup`→`resetGrootMonitor` segfaults (exit -11).
+   - This is robustness, not a fix for the stall.
+4. **Make the estimator converge instead of a one-shot `LifecycleTransition`.** Owner: **mru_transform** (`sea_surface_estimator_launch.py`), or a lifecycle manager for it.
+   - This fixes `map_tide` cause (a), the #96 family.
+   - The map_tide rule says it does not share the stall's fix, so per the plan the host raises it with the owner as a separate issue.
+5. **Follow-up runs** before choosing:
+   - `shmoff` (`FASTDDS_BUILTIN_TRANSPORTS=UDPv4`) as a candidate configuration;
+   - a clean 20/20 for `compose` after /dev/shm is cleaned. That clean is the owner's call: the zero-byte `fastdds_port7013` sits in the 7000-7025 range every domain shares, and it affects other agents too.
+
+A raised `wait_for_service_timeout` stays rejected (Issue Review).
+
+### Harness defects found and fixed (in scratch; the diffs are in `results/`)
+1. **Gap parser:** launch lines end in `\r`, so it matched nothing; it now strips `\r`.
+2. **map_tide count:** it counted the costmaps' `Tide correction enabled` INFO line. The summary now counts only lines saying `map_tide` is absent (`Invalid frame ID ".../map_tide"`, `to .../map_tide to become available`); the late-window column also caught the `chart_datum` tide-offset warning present in every run.
+3. **Estimator state:** a Zenoh log line could come first, and a Zenoh session-close timeout gave a false `no_reply`. The state line is now found anywhere in `sse.out`.
+4. **New columns:** `open_step` (the hang names its node), `step_gaps`, `map_tide_late`, `failed_node` and `rmw_procs`.
+5. **`crash` class:** a Nav2 server or container death ends the run at once. Without it, every stall cost 180 s.
+6. **Zenoh port base:** moved from 17400+domain to 61000+domain. 17460-17499 lies in DDS domain 40's block; 61060-61099 is above the ephemeral range.
+7. **`held()` row:** it is now padded to the header's width.
+8. **Deleted working directory:** another session deleted the series' working directory mid-series. Runs 11-14 crashed with `cannot get current path` and are void (`series_void_cwd_deleted.csv`). They were re-run with the rotation kept. The run script now `cd`s into its own run folder.
+9. **Estimator query timeout:** the query ignored `timeout`'s SIGTERM, so one run (130) stalled the confirmation for 41 minutes. It is now `timeout -k 5 25`.
+
+Teardown left no process on runs' domains. A domain-87 holder at the end was another agent's pytest, started after the series.
