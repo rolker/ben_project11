@@ -82,27 +82,54 @@ Per run (all as code in Appendix A): Rolling chain sourced by hand (/opt/ros/rol
 - unh_marine_autonomy `docs/launch_manager.md` (design, not built) models the router as its own group (`zenoh`, `ready: {tcp_port: 7447}`) that every other group requires, with `RMW_IMPLEMENTATION: rmw_zenoh_cpp` in the host environment.
 
 **So the RMW is set in the environment by the operator script, not by a launch file.** A launch file cannot set it reliably: launch_ros's own node (the one `sea_surface_estimator_launch.py`'s `LifecycleTransition` uses to configure and activate the estimator) is created by `get_ros_adapter()` on first use, from whatever `os.environ` holds then, so a `SetEnvironmentVariable` works only if it happens to run first. If the launch process and its nodes differ, the estimator never gets its transitions and `map_tide` is missing: mixing RMWs in one graph does not work. This repo gets the boat's pattern:
-- **New `scripts/start_ben_sim.bash`** (installed to `lib/ben_project11`, run as `ros2 run ben_project11 start_ben_sim.bash [launch args]` from a shell with the Rolling chain sourced). It: (a) checks `rmw_zenoh_cpp` and `marine_simulation` resolve (`ros2 pkg prefix`), else exits 2 naming the missing one; (b) `export RMW_IMPLEMENTATION=rmw_zenoh_cpp`, saying so if it replaces another value; (c) ensures the router (part 2); (d) runs `ros2 launch marine_simulation simulator_launch.py "$@"` in the foreground, not `exec`, so its EXIT trap runs. The header says how to talk to the sim from another shell (below). Running `ros2 launch marine_simulation simulator_launch.py` directly is still possible and is the opt-out (Fast DDS, with this issue's stall).
-- **Guard in `launch/ben_core_launch.py`:** an `OpaqueFunction`, only when `is_simulator` is true, that logs a warning when `RMW_IMPLEMENTATION` is not `rmw_zenoh_cpp` ("the ben sim is meant to run on rmw_zenoh_cpp: start it with `ros2 run ben_project11 start_ben_sim.bash`; on Fast DDS Nav2 bringup stalls, ben_project11#35"). A warning, not a refusal, so the Stage 1 harness's other configurations still launch. The real boat (`is_simulator` false) is untouched. The check is a module-level function so a test can call it.
+- **New `scripts/start_ben_sim.bash`** (installed to `lib/ben_project11`, run as `ros2 run ben_project11 start_ben_sim.bash [launch args]` from a shell with the Rolling chain sourced). In order:
+  1. Checks that `rmw_zenoh_cpp` and `marine_simulation` resolve (`ros2 pkg prefix`); else exits 2 naming the missing one.
+  2. `export RMW_IMPLEMENTATION=rmw_zenoh_cpp` and prints `start_ben_sim: RMW_IMPLEMENTATION=rmw_zenoh_cpp` (plus the old value if it replaced one). Inherited `ZENOH_CONFIG_OVERRIDE`, `ZENOH_SESSION_CONFIG_URI` and `ZENOH_ROUTER_CONFIG_URI` are unset, each named on stderr with its value, so the installed defaults hold (as the harness does).
+  3. Prints the domain it runs on (`ROS_DOMAIN_ID`, or `0 (unset)`) and the line that sources `ben_sim_env.bash` for other shells.
+  4. Ensures the router (part 2) and prints `start_ben_sim: router: started rmw_zenohd pid <pid> pgid <pgid>` or `start_ben_sim: router: reusing rmw_zenohd pid <pid> owned by <user>` (the harness reads these lines).
+  5. Starts `ros2 launch marine_simulation simulator_launch.py "$@"` **in the background**, traps INT and TERM and forwards the same signal to the launch's pid, and traps HUP and forwards it as TERM (launch handles INT and TERM, checked in `launch_service.py`: `manager.handle(signal.SIGINT/SIGTERM, ...)`; it installs its own handlers, so the SIG_IGN a non-interactive shell gives background jobs does not matter, but it has no SIGHUP handler and would die without teardown). The script then `wait`s in a loop until the launch's pid is gone (a trapped signal makes `wait` return early) and exits with the launch's status. This covers `ros2 run` forwarding INT/TERM to the script, `timeout`'s TERM, and a tmux kill-session HUP. Plain Ctrl-C also reaches the launch directly (same process group); a second INT is harmless.
+  6. An EXIT trap stops a router the script started (part 2).
 
-**CAMP.** The sim's own CAMP is started by `sim_operator_launch.py` inside the same launch, so it inherits Zenoh. To command the simulated boat from a CAMP (or `ros2` CLI, rviz) started separately on the same host: `export RMW_IMPLEMENTATION=rmw_zenoh_cpp`, the same `ROS_DOMAIN_ID` as the sim (unset by default), no other setting: the default session config connects to the router at `tcp/localhost:7447`. A shell left on Fast DDS sees nothing. Use `--no-daemon` or `ros2 daemon stop` after switching, since a daemon started under another RMW may answer. With `enable_bridge:=true` the operator group runs on domain 1 and talks to the boat through udp_bridge; both domains share the one router (Zenoh maps the domain to a key prefix). CAMP on another host is not covered (that needs router-to-router `connect`; follow-up). The field's "invalid qos keyexpr" aborts came from build skew between rmw_zenoh builds; on Rolling every process loads the one apt build (ros-rolling-rmw-zenoh-cpp 0.14.2, no source build in the manifest), and every Stage 1 `zenoh` run started CAMP and passed bringup. Whether CAMP logged Zenoh errors there was not checked (those logs are gone), so the hand run checks CAMP's output for `keyexpr` or liveliness errors.
+  Running `ros2 launch marine_simulation simulator_launch.py` directly stays possible and is the opt-out (Fast DDS, with this issue's stall).
+- **New `scripts/ben_sim_env.bash`** (sourced, not run; installed beside the script): the owner's "opt in per shell". It exports `RMW_IMPLEMENTATION=rmw_zenoh_cpp`, reports any `ZENOH_*` config variable that is set, and runs `ros2 daemon stop` so a daemon started under another RMW does not answer. Use: `source "$(ros2 pkg prefix ben_project11)/lib/ben_project11/ben_sim_env.bash"`. Nothing goes in `~/.bashrc` (owner).
+- **Guard in `launch/ben_core_launch.py`:** `OpaqueFunction(function=_warn_if_not_zenoh, condition=IfCondition(is_simulator))`. The condition is evaluated through the launch context, so `is_simulator:=false` (the real boat) is silent, not the truthiness of the string. The function logs a warning when `RMW_IMPLEMENTATION` is not `rmw_zenoh_cpp`: "the ben sim is meant to run on rmw_zenoh_cpp: start it with `ros2 run ben_project11 start_ben_sim.bash`; on Fast DDS Nav2 bringup stalls (ben_project11#35)". A warning, not a refusal (host decision), so the harness's other configurations still launch. The message text comes from a module-level function so a test can call it.
+
+**CAMP.** The sim's own CAMP is started by `sim_operator_launch.py` inside the same launch, so it inherits Zenoh. To command the simulated boat from a CAMP (or `ros2` CLI, rviz) started separately on the same host: source `ben_sim_env.bash` (or `export RMW_IMPLEMENTATION=rmw_zenoh_cpp`) and use the same `ROS_DOMAIN_ID` as the sim; nothing else, since the default session config connects to the router at `tcp/localhost:7447`. A shell left on Fast DDS sees nothing. rmw_zenoh prefixes every key expression with the domain id, so one router carries several domains apart: with `enable_bridge:=true` the operator group on domain 1 stays apart from the boat's domain and talks to it through udp_bridge. The crossover risk is two sims, or two users, on the same domain through one host router (the same as Fast DDS on a shared domain); the script header says so, and it prints the domain. CAMP on another host is not covered (router-to-router `connect`; follow-up).
+
+**Build skew.** "Received liveliness token with invalid qos keyexpr" (in librmw_zenoh_cpp) fires when a token from another rmw_zenoh build carries a QoS field it cannot parse. That was the field operator station's SIGABRT. On Rolling every process of the sim loads the one apt build (ros-rolling-rmw-zenoh-cpp 0.14.2; no source build in the manifest). But a router on 7447 and the default domain is shared with any other distro on the host (Lyrical is installed in /opt/ros here), so acceptance greps every process's log for `keyexpr` and counts exits with code -6 (part 4). Stage 1's `zenoh` runs started CAMP every time and passed bringup; their logs are gone, so Zenoh errors there were not checked.
 
 ### 2. The router
-- **Who starts it:** the script, when none is listening on 7447; one router per host, as on the boat. It checks with `ss -Hltn 'sport = :7447'`. If the port is free it starts `ros2 run rmw_zenoh_cpp rmw_zenohd` under `setsid` (so Ctrl-C to the launch does not reach it), logs to `${ROS_LOG_DIR:-$HOME/.ros/log}/rmw_zenohd_<timestamp>.log`, waits up to 10 s for the port to listen (as the Stage 1 harness did), else exits 3 with the log's last lines.
-- **Already running:** the script reuses it and says so. Checked here (2026-12-04, rmw_zenohd 0.14.2, private port): a second `rmw_zenohd` on a held port logs `Address already in use`, prints `Error opening Session!` and exits 1, and the first keeps serving. So two routers cannot fight over a port; the script only avoids the noisy failed start. A port held by something that is not a router shows up as `Unable to connect to a Zenoh router` in the launch log.
-- **Lifetime:** a router the script started is stopped by its EXIT trap after the launch has exited (SIGINT, 5 s, then SIGKILL); a reused router is left alone. Sims on other domains sharing a router this script started lose it when this sim exits (open question).
-- **Config:** the installed 0.14.2 defaults, no override: router listens on `tcp/[::]:7447`, sessions connect to `tcp/localhost:7447`, multicast scouting off, shared memory off (both `DEFAULT_RMW_ZENOH_{ROUTER,SESSION}_CONFIG.json5`), `ZENOH_ROUTER_CHECK_ATTEMPTS` unset (one check; the script has already waited for the port). Same as the boat. The router's listen on all interfaces is the boat's setting too; no remote session connects unless configured to.
+- **Who starts it:** the script, when nothing listens on 7447; one router per host, as on the boat. It starts the binary directly, `"$(ros2 pkg prefix rmw_zenoh_cpp)/lib/rmw_zenoh_cpp/rmw_zenohd"`, not through `ros2 run` (a wrapper pid would orphan the router on SIGKILL). It is started under `setsid`, so it is in its own session and process group and a Ctrl-C to the launch does not reach it. It logs to `${ROS_LOG_DIR:-$HOME/.ros/log}/rmw_zenohd_<timestamp>.log`. The script waits up to 10 s for 7447 to listen, else exits 3 with the log's last lines. It then takes the router's pid from the listener (`ss -Hltnp 'sport = :7447'`, its own socket, so the process is shown) and its process group (`ps -o pgid= -p <pid>`), rather than trusting `$!`.
+- **Already running:** the script checks that the listener is `rmw_zenohd`. For the user's own socket `ss -Hltnp` names the process. For another user's socket it shows none, so the script looks for an `rmw_zenohd` process (`ps -C rmw_zenohd -o user=,pid=`). If one is found it reuses it and prints its owner and pid. If 7447 is held by something else, or by an unidentifiable process with no `rmw_zenohd` on the host, the script exits 3: in rmw_zenoh 0.14.2 a non-router on the port is only a warning ("Proceeding with initialization but other peers will not discover…"), so the sim would come up silent rather than fail. Two scripts starting at once is harmless. Checked here (2026-12-04, rmw_zenohd 0.14.2, private port): a second `rmw_zenohd` on a held port logs `Address already in use`, prints `Error opening Session!` and exits 1, and the first keeps serving. The loser then re-checks the listener and reuses the winner.
+- **Lifetime (owner: "stop with the sim"):** the EXIT trap stops a router the script started, after the launch has exited. It sends `kill -INT -- -<pgid>`, waits up to 5 s, then `kill -KILL -- -<pgid>`. A reused router is left alone; it belongs to whoever started it, and the script says so. Sims on other domains that reused a router this script started lose it when this sim exits.
+- **SIGKILL leaks the router.** If the script itself is SIGKILLed (OOM, `kill -9`, or the harness's SIGKILL of the launch group after its bound), no trap runs. The router, in its own session, survives. The next script run finds it, reuses it and leaves it running. That is accepted under the owner's answer and documented in the script header, with the one-line stop (`pkill -INT -x rmw_zenohd`).
+- **Config:** the installed 0.14.2 defaults, no override (inherited ones are unset, part 1). The router listens on `tcp/[::]:7447` (dual-stack), sessions connect to `tcp/localhost:7447`, multicast scouting is off and shared memory is off (both `DEFAULT_RMW_ZENOH_{ROUTER,SESSION}_CONFIG.json5`). `ZENOH_ROUTER_CHECK_ATTEMPTS` is unset (one check; the script has already waited for the port). This matches the boat. Listening on all interfaces is the boat's setting too; no remote session connects unless it is configured to.
 
 ### 3. Rolling and Jazzy
 - rmw_zenoh is released for Rolling (0.14.2 installed here), Jazzy (rosdistro `rmw_zenoh` release 0.2.13-1, Zenoh 1.10.1 since 0.2.12) and Lyrical. rosdep resolves the ROS package key `rmw_zenoh_cpp` on all three, so **`<exec_depend>rmw_zenoh_cpp</exec_depend>` in `package.xml`** is enough; CI's Jazzy job will install `ros-jazzy-rmw-zenoh-cpp` through its rosdep step. The manifest lists repositories, not system packages, so it needs no change.
 - Jazzy backport: the same commits to the `jazzy` branch, done by deadpool's agents (standing workflow). Rolling first.
 
 ### 4. Acceptance
-1. **Measured proof:** the Stage 1 harness (Appendices A and B, unchanged) with configuration `zenoh` only, 20 rounds, on the Stage 2 build installed in `rolling/platforms`, at the committed `wait_for_service_timeout: 1000`: **20 of 20 bringups**. Machine not idle (as in Stage 1); load and PSI recorded per row. Void rows as in Stage 1 (router down, foreign participant) are replaced.
-2. **map_tide's separate rule:** every `map_tide`-absent row is classified with Stage 1's signatures. A run that fails only because the estimator stayed `inactive [2]` with no lost reply (cause (a), the lost `configuring`→`inactive` event) is listed apart: it is mru_transform's convergence problem, not a stall, and does not count against Zenoh. It is reported, and the host raises it with the owner as the separate mru_transform issue. Any other failure (a stall, a crash, a missing nav topic) counts.
-3. **The guard:** a unit test (below); and in the 20 `zenoh` rows the warning is absent (grep the launch logs).
-4. **By hand, one short mission, through the script:** from a shell with only the Rolling chain sourced and nothing on 7447, `ros2 run ben_project11 start_ben_sim.bash`; confirm the router was started, Nav2 active, then from the sim's CAMP (or, headless, `replace_task mission_plan` on `/ben/marine/mission_manager/command` with `piloting_mode` autonomous, as `marine_simulation/scripts/demo_boats_selftest.py` does) run a two-waypoint line and see the boat reach the end. From a second shell with `RMW_IMPLEMENTATION=rmw_zenoh_cpp`, `ros2 node list --no-daemon` shows `/ben/...` nodes (the separate-CAMP path). Ctrl-C: the router stops with the launch. Then start a router by hand first and rerun the script: it reuses it and leaves it running. Record each in the PR. CAMP defects seen on the way are noted, not fixed (deferred CAMP review).
-5. `colcon test --packages-select ben_project11` on Rolling, and CI's Jazzy job, pass.
+1. **Measured proof through the script:** a new harness configuration `zenoh_script` (Appendix D) runs `ros2 run ben_project11 start_ben_sim.bash` instead of `ros2 launch`.
+   - No `ZENOH_*` override and no `RMW_IMPLEMENTATION` is given to it; the script sets them. Each run has its own `ROS_DOMAIN_ID`.
+   - Port 7447 must be free before each run and again after teardown. A run that leaves it held is a `router_leaked` row: void, the router is killed, and the series stops (exit 3, like a held domain).
+   - The lifecycle probe runs on Zenoh with the default session config, while the script's router is still up.
+   - 20 rounds of `zenoh_script` alone, on the Stage 2 build installed in `rolling/platforms`, at the committed `wait_for_service_timeout: 1000`: **20 of 20 bringups**. The machine is not idle (as in Stage 1); load and PSI are recorded per row. Void rows (a foreign participant, router down, a leak) are replaced.
+   - Stage 1's `zenoh` 30/30 stays as the evidence for the RMW itself; this 20/20 proves the shipped path.
+2. **map_tide's separate rule:** every `map_tide`-absent row is classified with Stage 1's signatures. A run that fails only because the estimator stayed `inactive [2]` with no lost reply is listed apart. That is cause (a), the lost `configuring`→`inactive` event, and it is mru_transform's convergence problem, not a stall. It does not count against Zenoh. It is reported, and the host raises it with the owner as the separate mru_transform issue. Any other failure (a stall, a crash, a missing nav topic) counts.
+3. **Build skew, every row:** the columns `keyexpr_errors` (lines matching `keyexpr` across `launch.log` and every file under the run's `ROS_LOG_DIR`) and `sigabrt` (`process has died [pid …, exit code -6`). Any non-zero row is a fail, named in the results.
+4. **The guard:** unit tests (Files to Change). In the 20 rows the warning is absent; in the Stage 2 sanity run of `base` it is present.
+5. **Signals and router lifetime, by hand:** one check each, recorded in the PR.
+   - Ctrl-C, `kill -TERM <script pid>` and `kill -HUP <script pid>` each bring the launch down and stop a router the script started, within 20 s.
+   - With a router started by hand first, the script reuses it, prints its owner, and leaves it running.
+   - After `kill -9` of the script, the router is still listening. The next run reuses it and says so; then it is stopped by hand.
+   - With 7447 held by a non-router (`python3 -m http.server 7447`), the script exits 3.
+6. **By hand, one short mission, through the script:** start from a shell with only the Rolling chain sourced and nothing on 7447, and confirm that the router started and Nav2 came up.
+   - From the sim's CAMP, run a two-waypoint line and see the boat reach the end. Headless, the same is done with `replace_task mission_plan` on `/ben/marine/mission_manager/command` and `piloting_mode` set to autonomous, as `marine_simulation/scripts/demo_boats_selftest.py` does.
+   - In a second shell, after sourcing `ben_sim_env.bash`, `ros2 node list` shows the `/ben/...` nodes (the separate-CAMP path).
+   - Grep all logs for `keyexpr`.
+   - CAMP defects seen on the way are noted, not fixed (deferred CAMP review).
+7. `colcon test --packages-select ben_project11` on Rolling, and CI's Jazzy job, pass.
 
 ### 5. What this leaves out (follow-ups)
 - **map_tide estimator convergence** (cause (a)): mru_transform `sea_surface_estimator_launch.py`, the simulation#96 family. Separate issue, the owner's to file.
@@ -117,17 +144,24 @@ Per run (all as code in Appendix A): Rolling chain sourced by hand (/opt/ros/rol
 
 | File | Change |
 |------|--------|
-| `scripts/start_ben_sim.bash` | New (`chmod +x`): export Zenoh, ensure the router, launch `marine_simulation simulator_launch.py "$@"`, stop a router it started |
-| `CMakeLists.txt` | `install(PROGRAMS scripts/start_ben_sim.bash DESTINATION lib/${PROJECT_NAME})` |
+| `scripts/start_ben_sim.bash` | New (`chmod +x`). Exports Zenoh and unsets inherited `ZENOH_*` settings. Prints the domain. Checks, starts or reuses `rmw_zenohd`, and prints the owner of a reused router. Runs the launch in the background with INT/TERM/HUP forwarding and a `wait` loop. Stops the router it started by process group. The header covers the SIGKILL leak, the shared-domain risk and the opt-in line for other shells |
+| `scripts/ben_sim_env.bash` | New, sourced: `RMW_IMPLEMENTATION=rmw_zenoh_cpp`, reports `ZENOH_*` variables, `ros2 daemon stop` |
+| `CMakeLists.txt` | `install(PROGRAMS scripts/start_ben_sim.bash scripts/ben_sim_env.bash DESTINATION lib/${PROJECT_NAME})` |
 | `package.xml` | `<exec_depend>rmw_zenoh_cpp</exec_depend>`. No dependency on marine_simulation: marine_simulation already exec-depends on ben_project11, and the script checks for it at run time |
-| `launch/ben_core_launch.py` | Simulator-only RMW warning (`OpaqueFunction` calling a module-level check) |
-| `test/test_launch_and_config.py` | Tests for the check: warns for unset, `rmw_fastrtps_cpp`; silent for `rmw_zenoh_cpp`; silent when `is_simulator` is false. `bash -n` of the script |
+| `launch/ben_core_launch.py` | `OpaqueFunction(..., condition=IfCondition(is_simulator))` calling a module-level RMW check |
+| `test/test_launch_and_config.py` | Check function: warns for unset and `rmw_fastrtps_cpp`, silent for `rmw_zenoh_cpp`. The launch description with `is_simulator:=false` yields no warning, evaluated through a `LaunchContext`. `bash -n` of both scripts |
 
-Stage 1 changed nothing in the repo; its harness stays in this plan's appendices.
+Stage 1 changed nothing in the repo; its harness stays in this plan's appendices (D adds `zenoh_script`).
 
 ## Prior Art
 
-The field boat's start scripts (gitcloud echoboats jazzy: env export plus router first, `exec_depend rmw_zenoh_cpp`), unh_marine_autonomy `docs/launch_manager.md` (router as a group with a TCP-port readiness check), the rmw_zenoh README (`ZENOH_ROUTER_CHECK_ATTEMPTS`, default configs), the Stage 1 harness's router start and port wait, and the DDS/RMW research note. Taken: the boat's pattern, defaults unchanged. Rejected: setting the RMW in a launch file (ordering with launch_ros's own node), starting the router from the launch (nodes would race it), a private port (the boat uses 7447).
+- **Looked at:** the field boat's start scripts (gitcloud echoboats jazzy: environment export, router first, `exec_depend rmw_zenoh_cpp`); unh_marine_autonomy `docs/launch_manager.md` (the router as a group with a TCP-port readiness check); the rmw_zenoh README (`ZENOH_ROUTER_CHECK_ATTEMPTS`, default configs); launch's and ros2run's signal handling; the Stage 1 harness's router start and port wait; the DDS/RMW research note.
+- **Taken:** the boat's pattern, with the defaults unchanged.
+- **Rejected:**
+  - setting the RMW in a launch file (ordering with launch_ros's own node);
+  - starting the router from the launch (nodes would race it);
+  - a private port (the boat uses 7447);
+  - `ros2 run` for the router (the wrapper pid).
 
 ## Serves
 
@@ -141,9 +175,9 @@ ben_project11 has no design document. The sim's middleware becomes rmw_zenoh wit
 
 | Principle | Consideration |
 |---|---|
-| Verify before claiming | Field practice read from gitcloud, not assumed; the router-already-running case checked by a run; acceptance is 20/20 measured plus a hand run |
-| Put each thing at the level it applies to | RMW in the sim's start script, not in ben's launch (the boat's launch stays RMW-neutral); multi-boat and other entry points left to their own work |
-| Only what's needed | Installed defaults, no port or config knob, warning rather than new launch logic |
+| Verify before claiming | Field practice read from gitcloud. The router-already-running case was checked by a run, launch's signal handlers by reading the installed source. Acceptance measures the shipped script at 20/20, plus checks by hand |
+| Put each thing at the level it applies to | The RMW is set in the sim's start script, not in ben's launch (the boat's launch stays RMW-neutral). Multi-boat and other entry points are left to their own work |
+| Only what's needed | Installed defaults, no port or config knob, a warning rather than new launch logic |
 | Small steps | One PR here; the crash guard and map_tide are elsewhere |
 
 ## ADR Compliance
@@ -151,28 +185,26 @@ ben_project11 has no design document. The sim's middleware becomes rmw_zenoh wit
 | ADR | Triggered | How addressed |
 |---|---|---|
 | 0013 | Yes | Plan Authored and results as progress.md entries via persist |
-| 0014 | Yes | Phase handoff; checkpoint f0eb80b recorded the decision |
+| 0014 | Yes | Phase handoff; checkpoints f0eb80b and 556df6f recorded the decisions |
 | 0001 / 0017 | No | No shared workspace setup changes; the script lives in this repo |
 
 ## Consequences
 
 | If we change... | Also update... | Included? |
 |---|---|---|
-| Sim RMW to Zenoh | A separately started CAMP or `ros2` CLI must export `RMW_IMPLEMENTATION=rmw_zenoh_cpp` (script header) | Yes |
-| `exec_depend rmw_zenoh_cpp` | Jazzy CI installs it via rosdep; field ben installs gain the package | Yes (CI run) |
+| Sim RMW to Zenoh | A separately started CAMP or `ros2` CLI opts in per shell (`ben_sim_env.bash`) | Yes |
+| `exec_depend rmw_zenoh_cpp` | Jazzy CI installs it via rosdep. Field ben installs gain the apt package. For the backport, deadpool checks whether any field host builds rmw_zenoh from source (`layers/main/site_ws`), since mixing that with the apt build is the keyexpr skew | Yes (CI run); skew check noted for the backport |
 | `ben_core_launch.py` | Other sim entry points that include it get the warning | Yes (warning only); scripts for them are follow-ups |
+| Harness teardown | `zenoh_script` teardown bound is 30 s (Appendix D) | Yes |
 | Jazzy branch | Same change backported by deadpool | No: follow-up |
 
 ## Open Questions
 
-- **Where the entry point lives.** Asked for here; but `simulator_launch.py` and the other platforms' and the multi-boat sims are in unh_marine_simulation, and the script launches marine_simulation (a reverse runtime dependency, not declared). Keep it in ben_project11, or put a platform-neutral script in marine_simulation later?
-- **Router lifetime.** Default: stopped on exit when the script started it, reused and left alone otherwise. Or a persistent per-host router (a systemd user unit), closer to the launch_manager design?
-- **Warning or refusal** when the ben sim starts on another RMW? Default: warning.
-- **Host-wide `RMW_IMPLEMENTATION=rmw_zenoh_cpp`** in `~/.bashrc` on the development machine, so every shell (CLI, CAMP, tests) matches? Default: no; the script and its header only.
+Answered (Checkpoint 556df6f): the router stops with the sim (owner); shells opt in, nothing in `~/.bashrc` (owner); the script lives in ben_project11 and a wrong RMW warns rather than refuses (host). None left open for implementation.
 
 ## Estimated Scope
 
-Stage 2: one PR in ben_project11 (about 5 files), then the 20-run `zenoh` acceptance (about 35 min) and the hand run. Jazzy backport separately.
+Stage 2: one PR in ben_project11 (6 files). Then the 20-run `zenoh_script` acceptance (about 35 min), the signal and lifetime checks, and the mission run by hand. The Jazzy backport is separate.
 
 ## Appendix A: one run (`run_nav2_stall.sh <config> <run-id> <out-dir> [load-label]`)
 
@@ -377,3 +409,43 @@ PY
 ```
 
 If `compose` wins, the same three changes are made by hand in `launch/ben_core_launch.py` and `launch/navigation_launch.py` as the Stage 2 commit.
+
+## Appendix D: `zenoh_script` configuration (changes to Appendix A)
+
+Copy Appendix A to `run_nav2_stall.sh` as before, then apply these changes. Appendix B is unchanged; call it as `drive.sh $OUT 20 loaded zenoh_script` with `START_ID` past earlier ids.
+
+```bash
+# config table: the script sets RMW and Zenoh itself; the probe gets RMW only
+  zenoh_script) LAUNCH="ros2 run ben_project11 start_ben_sim.bash"; probe_env=(RMW_IMPLEMENTATION=rmw_zenoh_cpp) ;;
+# (other configs: probe_env=() ; the zenoh config keeps its own envs as in Stage 1)
+p7447() { ss -Hltn 'sport = :7447' | grep -q .; }
+# before the launch, next to the domain check
+[ "$cfg" = zenoh_script ] && p7447 && held "port 7447 held before launch"
+# after the classification loop: the script's router, from its own log line
+#   start_ben_sim prints: "router: started rmw_zenohd pid <pid> pgid <pgid>" or "router: reusing ..."
+if [ "$cfg" = zenoh_script ]; then
+  rpid=$(sed -n 's/.*router: started rmw_zenohd pid \([0-9]*\).*/\1/p' "$log" | head -1)
+  router=down; p7447 && [ -n "$rpid" ] && router=up     # reuse is impossible here (7447 was free)
+  mine+="$rpid "                                          # its own session; carries the run's domain
+fi
+# probe: same envs plus probe_env, no ZENOH_* (unset at the top), router still up
+timeout 25 env "${envs[@]}" "${probe_env[@]}" ros2 lifecycle get ...
+# teardown bound: 15 s for other configs; 30 s for zenoh_script
+#   (the launch's own shutdown keeps Stage 1's 15 s, plus the trap's 5 s router stop, plus margin;
+#    a run that still needs the SIGKILL leaks the router and is caught below)
+tb=15; [ "$cfg" = zenoh_script ] && tb=30
+kill -INT -- "-$pid"; for _ in $(seq $tb); do kill -0 -- "-$pid" 2>/dev/null || break; sleep 1; done
+# after teardown: the port must be free again, else the router leaked
+if [ "$cfg" = zenoh_script ] && p7447; then
+  chk="router_leaked"; pkill -INT -x rmw_zenohd; sleep 2; pkill -KILL -x rmw_zenohd
+  # write the row (void), then exit 3 to stop the series
+fi
+# rmw column: from the script's line "RMW_IMPLEMENTATION=rmw_zenoh_cpp", not from envs
+[ "$cfg" = zenoh_script ] && e_rmw=$(grep -o 'RMW_IMPLEMENTATION=[a-z_]*' "$log" | head -1 | cut -d= -f2)
+# new columns, every config
+kx=$( { cat "$log"; find "$d/ros" -type f -exec cat {} + 2>/dev/null; } | grep -c 'keyexpr')
+abrt=$(run | grep -c 'process has died \[pid [0-9]*, exit code -6')
+# HDR gains ,keyexpr_errors,sigabrt and the row gains ,$kx,$abrt
+```
+
+The `pkill -x rmw_zenohd` in the leak path is safe only because 7447 was free before the run, so any `rmw_zenohd` then is this run's. The implementer checks that no other agent's router runs on the host before the series (`pgrep -a rmw_zenohd` empty), and records it. The sanity run before the series is one `zenoh_script` run and one `base` run (the guard's warning).
