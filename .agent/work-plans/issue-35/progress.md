@@ -519,3 +519,11 @@ Teardown left no process on runs' domains. A domain-87 holder at the end was ano
 **Decided-by**: owner (on Stage 1 results 867e647: chose "Crash guard in TaskNavigator" and "Zenoh for the sims"; not compose, not Cyclone. Also "Run fastdds shm clean --force": it cleaned nothing (the 0-byte port file has no lock info), so the host removed /dev/shm/fastdds_port7013 and its mutex, which no process held). Host: Stage 1 was measurement only, so no code review; the crash guard is unh_marine_navigation code and goes to its own issue; this issue's Stage 2 becomes running the ben sim on rmw_zenoh with a router, as the field boats do; map_tide's estimator convergence stays a separate mru_transform matter per the plan's rule
 **After**: plan
 **Decision**: revise
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 18:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `4297a1b`
+
+Stage 2 rewritten for the owner's "Zenoh for the sims" (Checkpoint f0eb80b): a new `scripts/start_ben_sim.bash` exports `RMW_IMPLEMENTATION=rmw_zenoh_cpp`, starts one `rmw_zenohd` per host on the default 7447 if none listens (reuses one that does; stops only one it started), then launches `marine_simulation simulator_launch.py`, following the field boat's gitcloud scripts; `exec_depend rmw_zenoh_cpp` (released for Rolling, Jazzy 0.2.13, Lyrical); a simulator-only RMW warning in `ben_core_launch.py`. Acceptance: Stage 1 harness `zenoh` at 20/20 with map_tide cause (a) listed apart, plus a hand-run mission through the script and a separate-shell CAMP/CLI check. A short check settled that a second router on a held port exits 1 and the first keeps serving. Crash guard is unh_marine_navigation#131; map_tide convergence, multi-boat and other sim entry points are follow-ups. Four open questions for the owner (entry point location, router lifetime, warn vs refuse, host-wide RMW).
