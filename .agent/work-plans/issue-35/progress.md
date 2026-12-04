@@ -285,3 +285,11 @@ All six fb644df findings are closed and nothing in the changed code would record
 **Decided-by**: owner ("before continuing with 35, do some research about the various DDS and RMW implementations and how others are dealing with similar issues"; then, on the research in /home/roland/project11/.notes/dds-rmw-discovery-research.md: "Revise; install rmw_zenoh (Recommended)")
 **After**: plan
 **Decision**: revise
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 14:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `6bd4c67`
+
+Revision per the owner's DDS/RMW research (Checkpoint 14:42). Adds a participant count per row (`procs`, `domain_procs`) read at a sanity run of `base` and `compose`; a `compose` configuration from a scratch prefix (Appendix C: `use_composition` True at ben_core_launch.py:187, `manda_coverage` moved to an unconditional group, the unmanaged composed `bt_navigator` dropped and the composed collision_monitor remap matched; applied and `py_compile`d on a scratch copy, not launched); Cyclone with `CYCLONEDDS_URI` `ParticipantIndex none` and a `pindex` result class; `zenoh` with a per-run `ros2 run rmw_zenoh_cpp rmw_zenohd` on a private port via `ZENOH_CONFIG_OVERRIDE` (README syntax), SHM off, stopped in teardown, skipped if the library is absent (it is installed, 0.14.2); LOCALHOST alone, with compose, or dropped by the 32-participant count; `ROS_SUPER_CLIENT` noted redundant on Fast DDS 3.5+; optional `shmoff` last; the Jazzy `service` profile as an owner-requested extra. Context now says Cyclone and Zenoh are installed. Folds in Plan Review e7149eb's suggestions (non-clean `domain_check` rows void; map_tide rule on `sea_surface_estimator/change_state` only; `sse_died` rows counted apart) and adds activation-gap columns from lifecycle_manager_navigation's timestamped request lines for the #956 10 s block. Budget: 7 configurations, 70 runs about 2.0 h, 20/20 about 34 min, about 2.6 h idle. `bash -n` passes on all appendices; the gap parser was checked on a synthetic log.
