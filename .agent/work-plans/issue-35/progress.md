@@ -209,3 +209,12 @@ The revision closes every c0cfd2d finding. The new code has one blocker: the scr
 **Decided-by**: host (orchestrator: revise per Plan Review fb644df, findings 1-6 (exit 0; count "Abandoning wait" in teardown lines plus a never-found column; query only the estimator with --timeout 10, not_found/no_reply separate; pre-launch domain scan; map_tide and stall counts before teardown; status 124 is timeout) and the lyrical pattern. Second host revise in a row: a third plan checkpoint goes to the owner)
 **After**: plan
 **Decision**: revise
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 14:01 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Dispatch**: resumed (agent ae1bc6e0db3afa95b, resume 3 of 3)
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `ebdeea3`
+
+Revision answering Plan Review fb644df, findings 1-6. Appendix A ends with `exit 0`. `change_state_abandoned` is counted in the teardown lines (after `nl`), with a separate `service_never_found` column; `failed to send response`, stalls and map_tide errors are counted before teardown. The estimator is queried alone with `ros2 lifecycle get /<ns>/sea_surface_estimator --no-daemon --timeout 10` (flag confirmed in ros2lifecycle), stderr kept, recorded as the state, `not_found`, `no_reply` or `absent`. The domain is scanned before the launch (held: recorded and the series aborts, exit 4), before teardown (foreign participant flagged) and after (leftover, exit 3). Outer timeout is 200 s and status 124 maps to `timeout`. Version patterns are restricted to `ros-rolling-*`; Appendix B finds Appendix A beside itself. Dry check with a stub launch: `bash -n` passes on both; a `sleep 5` stub on a spare domain exited 0 with a clean row, a pre-held domain gave `domain_held` and exit 4, and a surviving child gave `leftover after teardown` and exit 3. The sim was not launched.
