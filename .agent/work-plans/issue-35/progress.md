@@ -656,3 +656,11 @@ All 2f88430 findings are addressed and the two planner choices (HUP→TERM, `set
 - [ ] Appendix D leak path: kill by `rpid`'s process group, not `pkill -x`.
 - [ ] Split the `sigabrt` count at the teardown time; only pre-teardown -6 deaths fail a row.
 - [ ] Optional: narrow the keyexpr pattern; note the tmux HUP behavior and the `ps -C` reuse limit in the script header.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 18:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: Plan Review 1105143 ready; implement Stage 2, folding in its two Appendix D edits (leak cleanup by this run's process group, pkill only as fallback; count exit -6 before SIGINT separately and fail rows only on those) and its three suggestions (narrow grep to 'invalid .*keyexpr'; note or test tmux kill-session; note the other-user reuse case). The uma#457 container build may overlap the 20/20; the owner accepted a non-idle machine; record load per row as before)
+**After**: plan
+**Decision**: proceed
