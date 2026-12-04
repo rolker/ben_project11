@@ -201,3 +201,11 @@ The revision closes every c0cfd2d finding. The new code has one blocker: the scr
 - [ ] Scan for the domain before the launch as well as after.
 - [ ] Count map_tide errors and stalls before teardown (`head -n "$nl"`).
 - [ ] Make `timeout` outlast the loop's bound or map 124 to `timeout`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 13:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: revise per Plan Review fb644df, findings 1-6 (exit 0; count "Abandoning wait" in teardown lines plus a never-found column; query only the estimator with --timeout 10, not_found/no_reply separate; pre-launch domain scan; map_tide and stall counts before teardown; status 124 is timeout) and the lyrical pattern. Second host revise in a row: a third plan checkpoint goes to the owner)
+**After**: plan
+**Decision**: revise
