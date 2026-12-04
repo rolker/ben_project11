@@ -8,58 +8,74 @@ https://github.com/rolker/ben_project11/issues/35
 
 `ros2 launch marine_simulation simulator_launch.py` (ben, Rolling) fails to bring Nav2 up in about 2 of 3 runs: bt_task_navigator's action clients do not find servers that exist, and lifecycle_manager_navigation aborts. Discovery timing under load is a guess, not a finding. This is a measure-then-fix issue, planned in two stages with a stop between them (host Checkpoint 6cfedd6, Issue Review 643aee1). The `map_tide` transform failure is counted in every run and matched to the #96 lifecycle signatures; the data decides whether it shares the fix (see the map_tide rule). `done_hover` timing is out of scope (deferred mission_manager command review).
 
-Facts checked: `simulator_launch.py` sets `ROS_DOMAIN_ID` only when `enable_bridge` is true (default path leaves it alone), so a private domain set outside holds. `fastdds` (/opt/ros/rolling/bin) is installed; `rmw_cyclonedds_cpp` is not (no share dir, no dpkg entry). The machine has 20 cores, load 0.2 idle. ben's `config/nav2_params.yaml` has `bt_task_navigator.wait_for_service_timeout: 1000`.
+This revision follows the owner's DDS/RMW research (`/home/roland/project11/.notes/dds-rmw-discovery-research.md`, Checkpoint 2026-12-04 14:42: "Revise; install rmw_zenoh"). It adds a participant count, a composed-Nav2 configuration, a Zenoh configuration, a fixed Cyclone configuration and an optional SHM-off configuration, and conditions LOCALHOST on the count. Key research facts used: LOCALHOST discovery is capped at 32 participants per host in rmw_fastrtps 9.6.2 (not raisable from XML) and rmw_cyclonedds uses `MaxAutoParticipantIndex 32` in every range; Rolling's rmw_fastrtps 9.6.2 already waits up to 10 s for the client's reply reader (rmw_fastrtps#956), so on Rolling a lost reply shows as a slow transition rather than a dropped one; Nav2 strongly recommends `use_composition: True`, which ben turns off.
+
+Facts checked: `simulator_launch.py` sets `ROS_DOMAIN_ID` only when `enable_bridge` is true (default path leaves it alone), so a private domain set outside holds. Installed in /opt/ros/rolling: `fastdds`, ros-rolling-rmw-cyclonedds-cpp 4.2.3, and ros-rolling-rmw-zenoh-cpp 0.14.2 with zenoh-cpp-vendor 0.14.2 (`/opt/ros/rolling/lib/librmw_zenoh_cpp.so` and `lib/rmw_zenoh_cpp/rmw_zenohd` present, 2026-12-04 14:45; the sanity step checks again). Both default Zenoh configs (`share/rmw_zenoh_cpp/config/DEFAULT_RMW_ZENOH_{ROUTER,SESSION}_CONFIG.json5`) have `shared_memory.enabled: false`; the router listens on `tcp/[::]:7447`, sessions connect to `tcp/localhost:7447`. The machine has 20 cores, load 0.2 idle. ben's `config/nav2_params.yaml` has `bt_task_navigator.wait_for_service_timeout: 1000`. The installed ben_project11 (`rolling/platforms/install/ben_project11`, share only) has launch files identical to this branch.
 
 ## Stage 1: measurements (read-only toward other repos; no code change here)
 
 **Timeout measured.** All runs use ben's committed `wait_for_service_timeout: 1000` (the issue's 2-of-3 figure was at 5000 ms; 3 of 3 failed at 1000 ms). The harness records the value read from the installed params file in every row.
 
-**Harness.** Appendix A (one run) and Appendix B (the rotating driver) are kept as text in this plan, the repo's carried place for work artifacts, and run from scratch copies saved as `run_nav2_stall.sh` and `drive.sh` in one folder (Appendix B finds A next to itself, so any working directory works). They are not added to `scripts/`: this is a one-off tool, the project chose to carry only operator scripts there, and deadpool's agents can copy them unchanged. Promote only if the owner asks. Logs, CSVs and PSI files stay in scratch, uncommitted; the results table goes into progress.md.
+**Harness.** Appendix A (one run), Appendix B (the rotating driver) and Appendix C (the compose scratch prefix) are kept as text in this plan, the repo's carried place for work artifacts, and run from scratch copies saved as `run_nav2_stall.sh`, `drive.sh` and `make_compose_prefix.sh` in one folder (B finds A and C next to itself, so any working directory works). They are not added to `scripts/`: this is a one-off tool, the project chose to carry only operator scripts there, and deadpool's agents can copy them unchanged. Promote only if the owner asks. Logs, CSVs and PSI files stay in scratch, uncommitted; the results table goes into progress.md.
 
-Per run (all as code in Appendix A): Rolling chain sourced by hand (/opt/ros/rolling, then `/home/roland/project11/rolling/{underlay,core,platforms,sensors,simulation,ui}`), `QT_QPA_PLATFORM=offscreen`, `ROS_S57_ENC_ROOT` from ~/.bashrc's value, a private `ROS_DOMAIN_ID` unique per run (given only to the launch through `env`, so it is not in the harness's own environment), fresh `ROS_LOG_DIR`. Launch runs in its own process group; the loop bounds the run at 180 s and the outer `timeout` is 200 s so the loop decides (an exit status 124 is recorded as `timeout` anyway). The script ends with an explicit `exit 0` (exit 2 unknown config, 3 domain left held after teardown, 4 domain held before launch), so a clean run does not stop the series.
-- **Result classes:** `pass` (log has `Managed nodes are active`, Nav2 9113449e lifecycle_manager.cpp:391); `fail` (`Aborting bringup`, :387 and :402); `exited` (launch ended before either line; real elapsed time and exit status recorded); `timeout` (180 s). One final grep after the loop re-classifies a `timeout` or `exited` run whose pass line landed late.
-- **Teardown as code:** SIGINT to the group, poll up to 15 s for it to exit, then SIGKILL; stop the discovery server if any; scan `/proc/*/environ` for any process still carrying this run's `ROS_DOMAIN_ID` and abort the series if one does. The same scan runs before the launch: a domain already held is recorded as `domain_held` and aborts the series (exit 4), so a post-run hit is attributable to this run; a scan before teardown flags any holder outside the launch's own process group as a foreign participant (column `domain_check`); `fastdds shm clean` after every run.
-- **Row:** quoted CSV with a header: config, load condition, run, result, seconds to active, exit status, stalled server (from `"<name>" action server not available after waiting`, bt_action_node.hpp:130), `map_tide` transform error count, `wait_for_service_timeout`, and the values of `ROS_AUTOMATIC_DISCOVERY_RANGE`, `ROS_DISCOVERY_SERVER`, `RMW_IMPLEMENTATION`, plus max of 1-minute load, CPU PSI `some avg10` and I/O PSI `some avg10` during the run, and start load.
-- **#96 signatures (map_tide cause check).** ben's `map_tide` frame comes from `sea_surface_estimator` (mru_transform), a LifecycleNode launched by `sea_surface_estimator_launch.py` (included at ben_core_launch.py:136), which sends configure and then activate once through launch_ros `LifecycleTransition`, with no verification and no retry: the pattern of unh_marine_simulation#96, where a lost `change_state` reply left a node inactive and `clownfish/map_tide` was one missing frame. The log is split at the line count taken when the run is classified (`nl`). Run part: `failed to send response` (column `reply_lost`: each launch-log process prefix that logged it, with a count), the stalled servers, and the `map_tide` transform errors, all counted before teardown so shutdown-time TF failures do not inflate them. Teardown part (lines after `nl`): launch_ros `lifecycle_event_manager.py` logs `Abandoning wait for the '<srv>' service response, due to shutdown.` only at shutdown, so a `change_state` response still outstanding then is the #96 signature (column `change_state_abandoned`), and `Abandoning wait for the '<srv>' service, due to shutdown.` means the service was never discovered (column `service_never_found`). The node writes no activation log of its own (`on_activate` only calls the base class; launch_ros logs nothing on success), so the activation record is a query, not a log string: `ros2 lifecycle get /<ns>/sea_surface_estimator --no-daemon --spin-time 3 --timeout 10` (`--timeout` exists in ros2lifecycle get.py; namespace `SIM_NS`, default `ben`, to be confirmed at the sanity check), under an outer `timeout 25`, stdout and stderr to files, with `ROS_SUPER_CLIENT=true` for config 4. Column `sea_surface_estimator_state` is the node's state line, `not_found` (stderr `Node not found`), `no_reply` (any other failure or the timeout), or `absent` (launch exited). Only that one node is queried, so a missed `get_state` elsewhere cannot hide it.
-- **Load record:** `/proc/loadavg` and `/proc/pressure/{cpu,io}` are sampled once a second during each run into a per-run file; the row carries the maxima. PSI shows contention that the load average does not.
-- **Versions, once per session, no ros2 daemon:** `dpkg -l 'ros-rolling-*'` for the fastdds, fastrtps and cyclonedds packages (3.6.3 and 9.6.2 here), `echo ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}`, `uptime`. (`ros2 doctor` is not used; it starts a node and may start the daemon.) On deadpool: `ros-jazzy-fastrtps`.
-- **Pre-series sanity check (not a blocker):** compare the pass and fail strings against one real log.
+Per run (all as code in Appendix A): Rolling chain sourced by hand (/opt/ros/rolling, then `/home/roland/project11/rolling/{underlay,core,platforms,sensors,simulation,ui}`), `QT_QPA_PLATFORM=offscreen`, `ROS_S57_ENC_ROOT` from ~/.bashrc's value, `RCUTILS_CONSOLE_OUTPUT_FORMAT='[{severity}] [{time}] [{name}]: {message}'` (the rcutils default, set so every node line carries its time), a private `ROS_DOMAIN_ID` unique per run (given only to the launch through `env`, so it is not in the harness's own environment), fresh `ROS_LOG_DIR`. Launch runs in its own process group; the loop bounds the run at 180 s and the outer `timeout` is 200 s so the loop decides (an exit status 124 is recorded as `timeout` anyway). The script ends with an explicit `exit 0` (exit 2 unknown or unavailable config, 3 domain left held after teardown, 4 domain or router port held before launch), so a clean run does not stop the series.
+- **Result classes:** `pass` (log has `Managed nodes are active`, Nav2 9113449e lifecycle_manager.cpp:391); `fail` (`Aborting bringup`, :387 and :402); `exited` (launch ended before either line; real elapsed time and exit status recorded); `timeout` (180 s); `pindex` (Cyclone's `Failed to find a free participant index` in the run part: a participant cap, not a discovery failure, recorded as its own result whatever the pass/fail lines say). One final grep after the loop re-classifies a `timeout` or `exited` run whose pass line landed late.
+- **Teardown as code:** SIGINT to the group, poll up to 15 s for it to exit, then SIGKILL; stop the discovery server or Zenoh router if any; scan `/proc/*/environ` for any process still carrying this run's `ROS_DOMAIN_ID` and abort the series if one does. The same scan runs before the launch: a domain already held is recorded as `domain_held` and aborts the series (exit 4), so a post-run hit is attributable to this run; a scan before teardown flags any holder outside the launch's own process group as a foreign participant (column `domain_check`); `fastdds shm clean` after every run.
+- **Row:** quoted CSV with a header: config, load condition, run, result, seconds to active, exit status, stalled server (from `"<name>" action server not available after waiting`, bt_action_node.hpp:130), `map_tide` transform error count, `wait_for_service_timeout`, the values of `ROS_AUTOMATIC_DISCOVERY_RANGE`, `ROS_DISCOVERY_SERVER`, `RMW_IMPLEMENTATION`, max of 1-minute load, CPU PSI `some avg10` and I/O PSI `some avg10`, the #96 columns below, `domain_check`, and the new columns: `procs`, `domain_procs`, `pindex_errors`, `router` (zenoh only: `up`/`down`), `zenoh_no_router`, `sse_died`, `max_gap_s`, `max_gap_step`, `gaps_over_2s`.
+- **Participant count (`procs`, `domain_procs`).** `procs` is the number of distinct launch prefixes (`[<exe>-<n>]`) that logged `process started with pid` in the run part (distinct, so a respawn does not count twice); `domain_procs` is the number of processes holding the run's `ROS_DOMAIN_ID` at classification (the launch process plus its children, before the lifecycle query starts). One participant per process (a component container is one); the launch process adds its own launch_ros node. So the participant count is `procs + 1`, less any child that is not a ROS process (named from the log at the sanity step), and `domain_procs` is the cross-check. Every row carries both, so `compose` shows its own count.
+- **#96 signatures (map_tide cause check).** ben's `map_tide` frame comes from `sea_surface_estimator` (mru_transform), a LifecycleNode launched with `respawn=True` by `sea_surface_estimator_launch.py` (included at ben_core_launch.py:136), which sends configure and then activate once through launch_ros `LifecycleTransition`, with no verification and no retry: the pattern of unh_marine_simulation#96, where a lost `change_state` reply left a node inactive and `clownfish/map_tide` was one missing frame. The log is split at the line count taken when the run is classified (`nl`). Run part: `failed to send response` (column `reply_lost`: each launch-log process prefix that logged it, with a count), the stalled servers, the `map_tide` transform errors, and `sse_died` (count of `[sea_surface_estimator-<n>]: process has died`: a respawned estimator comes back `unconfigured` with no lost reply logged), all counted before teardown so shutdown-time TF failures do not inflate them. Teardown part (lines after `nl`): launch_ros `lifecycle_event_manager.py` logs `Abandoning wait for the '<srv>' service response, due to shutdown.` only at shutdown, so a `change_state` response still outstanding then is the #96 signature (column `change_state_abandoned`), and `Abandoning wait for the '<srv>' service, due to shutdown.` means the service was never discovered (column `service_never_found`). The node writes no activation log of its own, so the activation record is a query: `ros2 lifecycle get /<ns>/sea_surface_estimator --no-daemon --spin-time 3 --timeout 10` (namespace `SIM_NS`, default `ben`), under an outer `timeout 25`, stdout and stderr to files, in the run's own environment (for zenoh, the router is still up then; for dserver `ROS_SUPER_CLIENT=true` is set, though Fast DDS 3.5 and later make every discovery-server client a super client, so it is redundant on Rolling's 3.6.3 and harmless). Column `sea_surface_estimator_state` is the state line, `not_found`, `no_reply`, or `absent` (launch exited).
+- **Activation gaps (`max_gap_s`, `max_gap_step`, `gaps_over_2s`).** On Rolling, rmw_fastrtps 9.6.2 blocks a server up to 10 s in `send_response` while the client's reply reader is unmatched (#956), so a reply race shows as a slow transition, not a dropped reply. lifecycle_manager_navigation logs `Configuring <node>` or `Activating <node>` when it sends each request (`changeStateForNode`, lifecycle_manager.cpp:313) and handles the nodes one at a time; its next line (`Configuring`/`Activating` the next node, `Server <node> connected with bond.` after an activate, or a failure line) marks that request's completion. Appendix A strips the ANSI colour codes, takes the `{time}` field of each `lifecycle_manager_navigation` line in the run part, and records the longest request-to-next-line gap, the step it followed, and every step over 2 s. An activate gap includes the bond connection (`bond_timeout` 4 s), which is read from the column alongside. Works the same composed (the lines then come from the container's prefix with the same node name). The estimator's transitions from launch_ros log nothing on success, so they get no gap; the state query covers them. The sanity step confirms the lines carry the time field.
+- **Load record:** `/proc/loadavg` and `/proc/pressure/{cpu,io}` sampled once a second into a per-run file; the row carries the maxima.
+- **Versions, once per session, no ros2 daemon:** `dpkg -l` for the Rolling fastdds, fastrtps, cyclonedds and zenoh packages (3.6.3, rmw_fastrtps 9.6.2 with #956, rmw_cyclonedds 4.2.3, rmw_zenoh 0.14.2 here; 9.6.3 is out and not installed), `uptime`. On deadpool: `ros-jazzy-fastrtps`.
+- **Pre-series sanity check (not a blocker), one `base` run and one `compose` run:** compare the pass and fail strings against one real log; confirm `lifecycle_manager_navigation` lines carry `[<seconds>.<nanos>]` and that `max_gap_s` is filled; read `procs` and `domain_procs` and name any non-ROS child; confirm the estimator query path (`/ben/sea_surface_estimator`); check `/opt/ros/rolling/lib/librmw_zenoh_cpp.so` (absent: drop `zenoh` from the rotation and say so). These runs decide LOCALHOST (below) and are not counted in the series.
 
-**Load control.** Idle first: nothing else of ours runs, and the owner should avoid heavy use of the machine during the series; if he does not, the PSI record will show it in the affected runs. Synthetic load is added only if idle does not reproduce the stall (gate below): `stress-ng --cpu 4 --vm 2 --vm-bytes 2G --io 2` (CPU, memory and I/O workers, closer to a parallel build than busy loops), stopped by a trap in the driver, worker counts tuned so the recorded load with the sim runs near the issue's 7. `stress-ng` is not installed; installing it is the owner's yes (question below). `yes` loops are dropped.
+**Load control.** Idle first: nothing else of ours runs, and the owner should avoid heavy use of the machine during the series; if he does not, the PSI record will show it in the affected runs. Synthetic load is added only if idle does not reproduce the stall (gate below): `stress-ng --cpu 4 --vm 2 --vm-bytes 2G --io 2`, stopped by a trap in the driver, worker counts tuned so the recorded load with the sim runs near the issue's 7. `stress-ng` is not installed; installing it is the owner's yes (question below).
 
-**Configurations** (all at 1000 ms):
+**Configurations** (all at 1000 ms; ranked by expected information per run, from the research):
 
 | # | Name | Setting |
 |---|---|---|
-| 1 | Baseline | none (ROS_AUTOMATIC_DISCOVERY_RANGE, ROS_DISCOVERY_SERVER, ROS_SUPER_CLIENT, RMW_IMPLEMENTATION unset) |
-| 2 | Light load | the baseline environment at idle; exists as its own configuration only if synthetic load is later needed, when idle runs become the comparison. Identifies a cause, never goes to 20/20 |
-| 3 | Localhost | `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` |
-| 4 | Discovery server | a server started fresh for each run, `fastdds discovery -p 11811` (no `-i 0`, deprecated), stopped in teardown (stale participants from a SIGKILLed run would otherwise reach the next run); `ROS_DISCOVERY_SERVER=127.0.0.1:11811`; `ROS_AUTOMATIC_DISCOVERY_RANGE` unset. The pass check reads the log, so the ros2 CLI is not needed; by-hand CLI checks use `ROS_SUPER_CLIENT=true` and `ros2 daemon stop` |
-| 5 | Cyclone | `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`. Installed (ros-rolling-rmw-cyclonedds-cpp 4.2.3, confirmed in /opt/ros/rolling); the owner, 2026-12-04: "cyclone is installed". A normal rotation member, a cause check and not a fix unless the owner later picks it |
+| 1 | `base` | none (discovery range, discovery server, super client, RMW, Cyclone, Zenoh and Fast DDS transport variables unset): Fast DDS, SUBNET |
+| 2 | Light load | the baseline environment at idle; exists only if synthetic load is later needed, when idle runs become the comparison. Identifies a cause, never goes to 20/20 |
+| 3 | `compose` | Nav2 composed (`use_composition: True`), `manda_coverage` kept as its own process, Fast DDS default. Launched from the scratch prefix of Appendix C, put first on `AMENT_PREFIX_PATH` for this configuration only; nothing committed (edit below) |
+| 4 | `localhost` or `compose_localhost` or dropped | `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`. Run alone only if the sanity `base` run's participant count is 32 or fewer; otherwise run as `compose_localhost` (compose prefix plus LOCALHOST) if the sanity `compose` run's count is 32 or fewer; otherwise drop it and record both counts as the reason (above 32 it measures rmw_fastrtps's fixed 32-participant cap, which 9.6.2 cannot raise, not discovery) |
+| 5 | `dserver` | a server started fresh for each run, `fastdds discovery -p 11811` (no `-i 0`, deprecated), stopped in teardown; `ROS_DISCOVERY_SERVER=127.0.0.1:11811`; range unset. `ROS_SUPER_CLIENT` is redundant on Fast DDS 3.5 and later (clients always get the server's full view) |
+| 6 | `cyclone` | `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`, `CYCLONEDDS_URI='<CycloneDDS><Domain><Discovery><ParticipantIndex>none</ParticipantIndex></Discovery></Domain></CycloneDDS>'` (rmw_cyclonedds#458's fix; rmw_cyclonedds applies `CYCLONEDDS_URI` last). A `pindex` row is its own result, not a discovery failure, and counts neither for nor against Cyclone; more than one `pindex` row in 10 voids the configuration (the override did not take) |
+| 7 | `zenoh` | `RMW_IMPLEMENTATION=rmw_zenoh_cpp`; a fresh router per run, `ros2 run rmw_zenoh_cpp rmw_zenohd` (the README's command and the field boat's), in its own process group, with `ZENOH_CONFIG_OVERRIDE='listen/endpoints=["tcp/127.0.0.1:<port>"];transport/shared_memory/enabled=false'`; the launch gets `ZENOH_CONFIG_OVERRIDE='connect/endpoints=["tcp/127.0.0.1:<port>"];transport/shared_memory/enabled=false'`, `<port>` = 17400 + domain (private per run; the boat uses the default 7447, one router per host, which this matches apart from the port). The override syntax and both key paths are the rmw_zenoh README's; SHM is already off in both default configs, set again to be explicit. The harness waits up to 10 s for the port to listen (`ss -Hltn`), records `router` up/down, and stops the router after the launch in teardown. A row with `router` down is void. Skipped if the library is absent |
+| 8 | `shmoff` (optional, last) | `FASTDDS_BUILTIN_TRANSPORTS=UDPv4` (SUBNET; ignored under LOCALHOST). Lowest prior; in the rotation only if the implementer or owner adds it, and it rules out a SHM side effect rather than offering a fix |
+
+**The `compose` launch edit (exact).** Two files of ben_project11, applied by Appendix C to a scratch copy of the installed prefix, never to the repo before the series:
+1. `launch/ben_core_launch.py:187`: `'use_composition': 'False'` becomes `'True'` in the `nav2_bringup_launch.py` include. `nav2_bringup_launch.py` itself needs no change: with composition on it starts `component_container_isolated` as `nav2_container` in the namespace and passes `container_name` to `navigation_launch.py`.
+2. `launch/navigation_launch.py`: (a) the `manda_coverage` `LifecycleNode` (lines 302-314) moves out of `load_nodes` (the `not use_composition` group) into a new unconditional `load_manda_coverage` group (with `SetParameter('use_sim_time', ...)`), added to the description, so it runs as its own process in both modes. It is not a component, is missing from the composed branch, and is in `node_names`, so without this the composed lifecycle manager aborts on it. (b) The composed list's `bt_navigator` `ComposableNode` is removed: it is not in `node_names` and the non-composed branch does not start it, so it would add an unmanaged node and its endpoints. (c) The composed `collision_monitor` loses its `('cmd_vel', 'piloting_mode/autonomous/cmd_vel')` remapping to match the non-composed branch, so both modes run the same graph (which remapping is right is a Stage 2 question; it does not touch bringup).
+`use_respawn` no longer applies to the Nav2 servers when composed (a crash takes the container down). The edit was checked to apply cleanly and compile (`py_compile`) on a copy of this branch's launch files; it was not launched.
 
 **Order and counts.** Configurations are rotated round-robin (Appendix B: round k runs every configuration once, starting configuration shifted each round), not run in blocks, so time and load drift do not line up with a configuration. 10 rounds first.
-- **Baseline gate:** before any configuration is judged, the baseline must show at least 3 failures in its 10 runs. If not, stop and report; do not judge or take anything to 20/20 against a rate that was not shown. If idle fails the gate, and the owner approves `stress-ng`, repeat the 10 rounds with synthetic load, the idle set becoming config 2 (cause finding only).
-- **Rule out:** a configuration with any failure in its 10 runs is ruled out (the gate shows the baseline rate is high enough for 10 clean runs to mean something). **Accept:** one that is clean in 10 gets 20 fresh runs, all must pass (`pass` only, `exited` counts as a failure). Config 2 clean in 10 is a cause finding and is not taken to 20/20.
-- **map_tide rule:** the `map_tide` transform failures are matched to the signatures per run. If they line up (runs with `map_tide` errors are the runs with `reply_lost` or `change_state_abandoned` naming `sea_surface_estimator`, or with its state not `active`), `map_tide` is the same cause and shares the fix; if they do not, the host raises a separate issue with the owner. The decision waits on this data.
+- **Void rows:** a row whose `domain_check` is not `clean`, a `zenoh` row with `router` down, and a row whose `range`/`server`/`rmw` values differ from the table are void: dropped from every count and listed. A configuration with more than 2 void rows in 10 gets replacement rounds for it alone before it is judged.
+- **Baseline gate:** before any configuration is judged, the baseline must show at least 3 failures in its 10 runs. If not, stop and report. If idle fails the gate, and the owner approves `stress-ng`, repeat the 10 rounds with synthetic load, the idle set becoming config 2 (cause finding only).
+- **Rule out:** a configuration with any `fail`, `exited` or `timeout` in its 10 runs is ruled out. **Accept:** one that is clean in 10 gets 20 fresh runs (alone, same load condition), all must pass. Config 2 clean in 10 is a cause finding and is not taken to 20/20.
+- **map_tide rule:** the `map_tide` transform failures are matched to the signatures per run, using only entries naming `sea_surface_estimator/change_state` in `reply_lost` and `change_state_abandoned` (another node's change_state legitimately in flight at teardown does not count). Rows with `sse_died` above 0 are counted separately (a respawned estimator is `unconfigured` by design, not by a lost reply; check the log for the respawn). If the rest line up (runs with `map_tide` errors are the runs with those estimator signatures, or with its state not `active`), `map_tide` is the same cause and shares the fix; if not, the host raises a separate issue with the owner.
+- **Gaps:** report per configuration the median and max of `max_gap_s` and how many runs had a gap of 9 s or more (the #956 signature). A pass with such gaps is still a pass but is named in the results.
 - A raised timeout is rejected as a fix by the Issue Review's rule (it hides the cause), not by a measurement.
 
-**Jazzy baseline (owner-requested only, off the critical path).** For deadpool's agents, run only when the owner asks: source /opt/ros/jazzy and the Jazzy install chain (`ROS_CHAIN` in Appendix A, and `jazzy` for `rolling` in its `dpkg -l` patterns), same environment and a private domain, run Appendix B with config `base` only, 10 rounds, same pass line, same CSV; report the CSV, `dpkg -l ros-jazzy-fastrtps`, and the PSI maxima. The fix PR says whether it was run. simulation#96 (Jazzy, load about 3, 4 of 6) is cited as partial evidence only.
+**Jazzy baseline (owner-requested only, off the critical path).** For deadpool's agents, run only when the owner asks: source /opt/ros/jazzy and the Jazzy install chain (`ROS_CHAIN` in Appendix A, and `jazzy` for `rolling` in its `dpkg -l` patterns), same environment and a private domain, run Appendix B with config `base` only, 10 rounds, same pass line, same CSV; report the CSV, `dpkg -l ros-jazzy-fastrtps`, and the PSI maxima. Jazzy's rmw_fastrtps waits only 100 ms for the reply reader (no #956), so `reply_lost` is the Jazzy signature. **Optional extra, only at the owner's request (for simulation#96):** a second Jazzy config with a Fast DDS XML publisher profile named `service` whose reliability `max_blocking_time` is 5 s (rmw_fastrtps#704; Jazzy reads it via `FASTRTPS_DEFAULT_PROFILES_FILE`; the exact XML is checked against Jazzy's `rmw_service.cpp` before use), to see whether the #96 class disappears as #956 makes it on Rolling. The fix PR says whether either was run.
 
-**Budget.** About 1.7 min per run including teardown, shm clean and discovery server start (a timeout run costs up to 3 min).
-- Idle series, configs 1, 3, 4, 5: 40 runs, about 68 min.
-- Confirming 20 of 20 for one winner: about 34 min.
-- Idle path total: about 1.7 h.
-- If idle fails the gate: add a synthetic-load series of the same four configurations (40 runs, about 68 min; the idle series stays as config 2), so up to about 2.8 h. Machine otherwise untouched.
+**Budget.** About 1.7 min per run including teardown, shm clean and server or router start (a timeout run costs up to 3 min).
+- Sanity runs (`base`, `compose`): about 4 min.
+- 10-round ruling-out series, 7 configurations (`base`, `compose`, LOCALHOST variant, `dserver`, `cyclone`, `zenoh`, `shmoff`): 70 runs, about 2.0 h. Without `shmoff` or with LOCALHOST dropped (6): 60 runs, about 1.7 h; both out (5): 50 runs, about 1.4 h.
+- 20/20 confirmation of a winner: about 34 min each.
+- Idle path total with 7 configurations and one winner: about 2.6 h (2.3 h with 6). If idle fails the gate: the same series again with synthetic load, up to about 4.6 h. Machine otherwise untouched.
 
-**Then stop.** A progress.md entry with the results table (config, load condition, runs, passes, median seconds to active, stall servers, map_tide count, load and PSI ranges, versions, timeout), then the owner decides the fix and the owning repository at a checkpoint.
+**Then stop.** A progress.md entry with the results table (config, load condition, valid runs, void runs, passes, `pindex` count, median seconds to active, stall servers, participant count, gap median/max and runs with 9 s or more, map_tide count and match, load and PSI ranges, versions, timeout), then the owner decides the fix and the owning repository at a checkpoint.
 
 ## Stage 2: the fix (conditional; chosen at the checkpoint)
 
 | If | Fix | Owner |
 |---|---|---|
-| LOCALHOST or discovery server clears 20 of 20 | Set it at the widest level that works: the environment (workspace-level) or `simulator_launch.py` (marine_simulation), so the 4-boat demo gets it too; not ben params | unh_marine_simulation or workspace; file a linked issue there |
+| `compose` clears 20 of 20 | Commit Appendix C's edit to `launch/ben_core_launch.py` and `launch/navigation_launch.py` (and settle the collision_monitor remapping) | ben_project11, this issue |
+| LOCALHOST variant or discovery server clears 20 of 20 | Set it at the widest level that works: the environment (workspace-level) or `simulator_launch.py` (marine_simulation), so the 4-boat demo gets it too; not ben params. LOCALHOST only with the count recorded under 32 | unh_marine_simulation or workspace; file a linked issue there |
+| `cyclone` or `zenoh` clears 20 of 20 | An RMW choice is a fleet decision (the boat runs Zenoh per host, the operator went back to Fast DDS); the result is reported for it, and the owner decides whether the sim switches | owner |
 | Idle (config 2) passes and loaded runs fail with all settings | Load-sensitivity: activation ordering (navigator last, in `launch/navigation_launch.py` here) or lifecycle_manager parameters | ben_project11 |
-| Only partial improvement | Lifecycle_manager parameters from Nav2 9113449e (checked in `underlay/src/navigation2/nav2_lifecycle_manager/src/lifecycle_manager.cpp`): `autostart`, `node_names`, `bond_timeout` (default 4.0 s), `service_timeout` (5.0 s), `bond_respawn_max_duration` (10.0 s), `attempt_respawn_reconnection` (true). BT side: `wait_for_service_timeout` (default 1000 ms) and `default_server_timeout` (20 ms) in `bt_action_server_impl.hpp`. No other parameter is assumed; any other is looked up in source first. A timeout raise alone is rejected as a rule (it hides the cause) |
+| Only partial improvement | Lifecycle_manager parameters from Nav2 9113449e: `autostart`, `node_names`, `bond_timeout` (4.0 s), `service_timeout` (5.0 s), `bond_respawn_max_duration` (10.0 s), `attempt_respawn_reconnection` (true). BT side: `wait_for_service_timeout` (1000 ms) and `default_server_timeout` (20 ms). No other parameter is assumed. A timeout raise alone is rejected | ben_project11 |
 | Jazzy also fails | Not Rolling-specific; the fix is a discovery or ordering fix, not an upgrade fix | as above |
 | Nothing helps | Step back and report; do not stack workarounds | owner |
 
@@ -67,11 +83,11 @@ Acceptance: 20 of 20 runs at the same load condition as the baseline, at the com
 
 ## Files to Change
 
-Stage 1: none in the repo besides this plan and progress.md. Stage 2: decided after the results (candidates: `launch/navigation_launch.py`, `config/nav2_params.yaml` here; `simulator_launch.py` in unh_marine_simulation; environment setup in the workspace).
+Stage 1: none in the repo besides this plan and progress.md (the compose edit lives in a scratch prefix). Stage 2: decided after the results (candidates: `launch/ben_core_launch.py`, `launch/navigation_launch.py`, `config/nav2_params.yaml` here; `simulator_launch.py` in unh_marine_simulation; environment setup in the workspace).
 
 ## Prior Art
 
-simulation#96 and its launch-manager fix (converge, do not command); the launch manager design's escalation ladder (restarts, would hide this). Fast DDS discovery server and `ROS_AUTOMATIC_DISCOVERY_RANGE` are standard ROS 2 settings, used as documented. Rule of three for run counts, from the Issue Review. Nothing new is built.
+The DDS/RMW research note (2026-12-04): Nav2's tuning guide (composition), rmw_fastrtps#956/#704/#842, rmw_cyclonedds#458, the rmw_zenoh README (router command, `ZENOH_CONFIG_OVERRIDE`), the echoboats field scripts (per-host Zenoh router on the boat). simulation#96 and its launch-manager fix (converge, do not command). Fast DDS discovery server and `ROS_AUTOMATIC_DISCOVERY_RANGE` used as documented. Rule of three for run counts, from the Issue Review. Nothing new is built.
 
 ## Serves
 
@@ -79,17 +95,17 @@ None recorded: ben_project11 has no goals or design document. Context: the ben s
 
 ## Design Picture
 
-No change to the design picture in Stage 1. A shared discovery setup in Stage 2 may touch unh_marine_autonomy `docs/launch_manager.md`; that is a question for the owner.
+No change to the design picture in Stage 1. A shared discovery or RMW setup in Stage 2 may touch unh_marine_autonomy `docs/launch_manager.md`; that is a question for the owner.
 
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
-| Verify before claiming | Discovery is a hypothesis; every configuration has a command, a run count and recorded load and versions |
-| Know whether it works | 10 runs to rule out, 20 of 20 to accept, matched load |
-| Put each thing at the level it applies to | Fix goes at the widest working level, named after the results |
+| Verify before claiming | Discovery is a hypothesis; every configuration has a command, a run count, recorded load, versions and participant count; Zenoh flags come from the README and installed configs |
+| Know whether it works | 10 runs to rule out, 20 of 20 to accept, matched load; void rows and `pindex` kept apart from failures |
+| Put each thing at the level it applies to | Compose in ben_project11; discovery settings at the widest working level; RMW choice to the owner as a fleet question |
 | Small steps | Stop at the first explaining configuration; map_tide counted, not chased |
-| Leave in a project only what it chose to carry | Harness, logs and CSVs stay in scratch |
+| Leave in a project only what it chose to carry | Harness, compose prefix, logs and CSVs stay in scratch |
 | Only what's needed | No retry or ordering code unless settings leave a stall |
 
 ## ADR Compliance
@@ -98,62 +114,77 @@ No change to the design picture in Stage 1. A shared discovery setup in Stage 2 
 |---|---|---|
 | 0013 | Yes | Plan Authored and results as progress.md entries via persist |
 | 0014 | Yes | Phase handoff; the stop is a checkpoint |
-| 0001 / 0017 | Maybe | Only if the fix moves a shared discovery setup |
+| 0001 / 0017 | Maybe | Only if the fix moves a shared discovery or RMW setup |
 
 ## Consequences
 
 | If we change... | Also update... | Included? |
 |---|---|---|
-| Discovery setting at shared level | 4-boat demo, launch_manager_proto tests, simulation#96 pointer | Yes, Stage 2 |
+| Nav2 composed in ben | `use_respawn` no longer covers Nav2 servers; collision_monitor remapping settled | Yes, Stage 2 |
+| Discovery setting or RMW at shared level | 4-boat demo, launch_manager_proto tests, simulation#96 pointer | Yes, Stage 2 |
 | wait_for_service_timeout | Other Nav2 param files | Yes, Stage 2 |
 
 ## Open Questions
 
 - Install `stress-ng`? Needed only if idle runs do not reproduce the stall.
-- Run the Jazzy baseline on deadpool? (owner's request only)
+- Run the Jazzy baseline (and its optional `service` profile extra) on deadpool? (owner's request only)
+- Include `shmoff` in the rotation? (optional; default out unless asked)
 
 ## Estimated Scope
 
-Stage 1: one measurement session (about 2 hours wall), no PR. Stage 2: one PR, repository per results.
+Stage 1: one measurement session (about 2.5 hours wall idle), no PR. Stage 2: one PR, repository per results.
 
 ## Appendix A: one run (`run_nav2_stall.sh <config> <run-id> <out-dir> [load-label]`)
 
-`config` is one of `base`, `localhost`, `dserver`, `cyclone`; `run-id` is a unique integer (it picks the domain). Exit 3 and 4 abort the series (domain held after teardown, or before the launch).
+`config` is one of `base`, `compose`, `localhost`, `compose_localhost`, `dserver`, `cyclone`, `zenoh`, `shmoff`; `run-id` is a unique integer (it picks the domain). Exit 3 and 4 abort the series (domain held after teardown, or domain or router port held before the launch).
 
 ```bash
 #!/usr/bin/env bash
 cfg=$1; n=$2; out=$3; lbl=${4:-idle}; d="$out/$cfg-$n"; mkdir -p "$d/ros"
 CHAIN=${ROS_CHAIN:-"/opt/ros/rolling /home/roland/project11/rolling/underlay /home/roland/project11/rolling/core /home/roland/project11/rolling/platforms /home/roland/project11/rolling/sensors /home/roland/project11/rolling/simulation /home/roland/project11/rolling/ui"}
 for p in $CHAIN; do if [ -f "$p/setup.bash" ]; then source "$p/setup.bash"; else source "$p/install/setup.bash"; fi; done
-unset ROS_AUTOMATIC_DISCOVERY_RANGE ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT RMW_IMPLEMENTATION ROS_LOCALHOST_ONLY ROS_DOMAIN_ID
+unset ROS_AUTOMATIC_DISCOVERY_RANGE ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT RMW_IMPLEMENTATION ROS_LOCALHOST_ONLY ROS_DOMAIN_ID \
+      CYCLONEDDS_URI ZENOH_CONFIG_OVERRIDE ZENOH_ROUTER_CONFIG_URI ZENOH_SESSION_CONFIG_URI FASTDDS_BUILTIN_TRANSPORTS ROS2_EASY_MODE
 LAUNCH=${LAUNCH_CMD:-"ros2 launch marine_simulation simulator_launch.py"}   # LAUNCH_CMD is for the dry check only
 SIM_NS=${SIM_NS:-ben}
-envs=(QT_QPA_PLATFORM=offscreen "ROS_S57_ENC_ROOT=${ROS_S57_ENC_ROOT:-$HOME/data/noaa_enc/ENC_ROOT}")
+envs=(QT_QPA_PLATFORM=offscreen "ROS_S57_ENC_ROOT=${ROS_S57_ENC_ROOT:-$HOME/data/noaa_enc/ENC_ROOT}" 'RCUTILS_CONSOLE_OUTPUT_FORMAT=[{severity}] [{time}] [{name}]: {message}')
 dom=$((60 + n % 40)); envs+=("ROS_DOMAIN_ID=$dom" "ROS_LOG_DIR=$d/ros")
+cp_=$out/compose_prefix; zp=$((17400 + dom))
+need_compose() { [ -f "$cp_/share/ament_index/resource_index/packages/ben_project11" ] || { echo "no compose prefix at $cp_ (run make_compose_prefix.sh)" >&2; exit 2; }; envs+=("AMENT_PREFIX_PATH=$cp_:$AMENT_PREFIX_PATH"); }
 case $cfg in
   base) ;;
+  compose) need_compose ;;
   localhost) envs+=(ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST) ;;
+  compose_localhost) need_compose; envs+=(ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST) ;;
   dserver) envs+=(ROS_DISCOVERY_SERVER=127.0.0.1:11811) ;;
-  cyclone) envs+=(RMW_IMPLEMENTATION=rmw_cyclonedds_cpp) ;;
+  cyclone) envs+=(RMW_IMPLEMENTATION=rmw_cyclonedds_cpp 'CYCLONEDDS_URI=<CycloneDDS><Domain><Discovery><ParticipantIndex>none</ParticipantIndex></Discovery></Domain></CycloneDDS>') ;;
+  zenoh) [ -f /opt/ros/rolling/lib/librmw_zenoh_cpp.so ] || { echo "rmw_zenoh_cpp not installed" >&2; exit 2; }
+         envs+=(RMW_IMPLEMENTATION=rmw_zenoh_cpp "ZENOH_CONFIG_OVERRIDE=connect/endpoints=[\"tcp/127.0.0.1:$zp\"];transport/shared_memory/enabled=false") ;;
+  shmoff) envs+=(FASTDDS_BUILTIN_TRANSPORTS=UDPv4) ;;
   *) echo "unknown config $cfg" >&2; exit 2 ;;
 esac
-[ -f "$out/versions.txt" ] || { dpkg -l 'ros-rolling-*fastdds*' 'ros-rolling-*fastrtps*' 'ros-rolling-rmw-cyclonedds-cpp' 2>/dev/null | awk '/^ii/{print $2,$3}'; echo "rmw=${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}"; uptime; } > "$out/versions.txt"
+[ -f "$out/versions.txt" ] || { dpkg -l 'ros-rolling-*fastdds*' 'ros-rolling-*fastrtps*' 'ros-rolling-rmw-cyclonedds-cpp' 'ros-rolling-*zenoh*' 2>/dev/null | awk '/^ii/{print $2,$3}'; uptime; } > "$out/versions.txt"
 tmo=$(grep -m1 wait_for_service_timeout "$(ros2 pkg prefix ben_project11)/share/ben_project11/config/nav2_params.yaml" | tr -dc 0-9)
 q() { printf '"%s"' "${1//\"/\"\"}"; }
 psi() { awk -F'[ =]' '/^some/{print $3}' "/proc/pressure/$1"; }
 sample() { while :; do echo "$(date +%s) $(cut -d' ' -f1 /proc/loadavg) $(psi cpu) $(psi io)"; sleep 1; done; }
 holders() { grep -azl "^ROS_DOMAIN_ID=$dom\$" /proc/[0-9]*/environ 2>/dev/null | sed 's#/proc/\([0-9]*\)/environ#\1#'; }
+listening() { ss -Hltn "sport = :$zp" | grep -q .; }
 csv="$out/results.csv"
-HDR='config,load,run,result,secs,exit,stall,map_tide_errors,wait_for_service_timeout,range,server,rmw,max_load1,max_cpu_psi10,max_io_psi10,reply_lost,change_state_abandoned,service_never_found,sea_surface_estimator_state,domain_check'
+HDR='config,load,run,result,secs,exit,stall,map_tide_errors,wait_for_service_timeout,range,server,rmw,max_load1,max_cpu_psi10,max_io_psi10,reply_lost,change_state_abandoned,service_never_found,sea_surface_estimator_state,domain_check,procs,domain_procs,pindex_errors,router,zenoh_no_router,sse_died,max_gap_s,max_gap_step,gaps_over_2s'
 [ -f "$csv" ] || echo "$HDR" > "$csv"
-# the domain must be free before the launch: a holder is recorded and the series aborts
-pre=$(holders | tr '\n' ' ')
-if [ -n "$pre" ]; then
-  echo "$(q "$cfg"),$(q "$lbl"),$n,domain_held,0,,\"\",0,$tmo,,,,,,,\"\",\"\",\"\",\"\",$(q "held before launch by: $pre")" >> "$csv"
-  echo "domain $dom already held by: $pre" >&2; exit 4
-fi
+held() { echo "$(q "$cfg"),$(q "$lbl"),$n,domain_held,0,,\"\",0,$tmo,,,,,,,\"\",\"\",\"\",\"\",$(q "$1"),,,,,,,,\"\",\"\"" >> "$csv"; echo "$1" >&2; exit 4; }
+# the domain (and, for zenoh, the router port) must be free before the launch
+pre=$(holders | tr '\n' ' '); [ -n "$pre" ] && held "held before launch by: $pre"
+[ "$cfg" = zenoh ] && listening && held "router port $zp held before launch"
 sample > "$d/load.txt" & spid=$!
+dsp=""; router=""   # dsp: discovery server or zenoh router process group
 if [ "$cfg" = dserver ]; then setsid fastdds discovery -p 11811 > "$d/server.log" 2>&1 & dsp=$!; sleep 1; fi
+if [ "$cfg" = zenoh ]; then
+  setsid env "ZENOH_CONFIG_OVERRIDE=listen/endpoints=[\"tcp/127.0.0.1:$zp\"];transport/shared_memory/enabled=false" \
+    ros2 run rmw_zenoh_cpp rmw_zenohd > "$d/router.log" 2>&1 & dsp=$!
+  router=down; for _ in $(seq 10); do listening && { router=up; break; }; sleep 1; done
+fi
 log="$d/launch.log"; t0=$(date +%s.%N); st=""
 setsid timeout 200 env "${envs[@]}" $LAUNCH > "$log" 2>&1 & pid=$!   # outer bound outlasts the loop's 180 s
 res=timeout
@@ -166,9 +197,10 @@ while :; do
 done
 secs=$(echo "$(date +%s.%N) - $t0" | bc)
 nl=$(wc -l < "$log")   # log lines up to here are the run; lines after are the query window and teardown
-# who holds the domain now, other than the launch's own process group (and the discovery server)
-mine=" $(pgrep -g "$pid" | tr '\n' ' ') $( [ -n "$dsp" ] && pgrep -g "$dsp" | tr '\n' ' ') "
-foreign=""; for h in $(holders); do [[ $mine == *" $h "* ]] || foreign+="$h "; done
+# who holds the domain now, other than the launch's own process group (the server or router holds no domain)
+hl=$(holders); dprocs=$(printf '%s' "$hl" | grep -c .)
+mine=" $(pgrep -g "$pid" | tr '\n' ' ') "
+foreign=""; for h in $hl; do [[ $mine == *" $h "* ]] || foreign+="$h "; done
 # the estimator only: bounded, stderr kept, not_found and no_reply apart from the state
 sse=absent
 if [ "$res" != exited ]; then
@@ -177,7 +209,7 @@ if [ "$res" != exited ]; then
   elif grep -q "Node not found" "$d/sse.err"; then sse=not_found
   else sse=no_reply; fi
 fi
-# teardown: SIGINT, bounded wait for the group, then SIGKILL
+# teardown: SIGINT, bounded wait for the group, then SIGKILL; then the server or router
 kill -INT -- "-$pid" 2>/dev/null
 for _ in $(seq 15); do kill -0 -- "-$pid" 2>/dev/null || break; sleep 1; done
 kill -0 -- "-$pid" 2>/dev/null && kill -KILL -- "-$pid" 2>/dev/null
@@ -188,10 +220,22 @@ if [ "$res" = timeout ] || [ "$res" = exited ]; then
   grep -q "Managed nodes are active" "$log" && res=pass
   grep -q "Aborting bringup" "$log" && [ "$res" != pass ] && res=fail
 fi
-# run part (head): stall, map_tide, lost reply. teardown part (tail): a change_state response still outstanding at shutdown is the #96 signature
-stall=$(head -n "$nl" "$log" | grep -o '"[^"]*" action server not available' | sort -u | tr '\n' ';')
-tfe=$(head -n "$nl" "$log" | grep "map_tide" | grep -ci "transform\|extrapolat\|lookup\|frame")
-lost=$(head -n "$nl" "$log" | grep "failed to send response" | sed 's/^\(\[[^]]*\]\).*/\1/' | sort | uniq -c | tr -s ' \n' ' ')
+run() { head -n "$nl" "$log"; }
+pidx=$(run | grep -c "Failed to find a free participant index")
+[ "$pidx" -gt 0 ] && res=pindex   # a participant cap, not a discovery failure
+# run part (head): stall, map_tide, lost reply, estimator deaths, process count, gaps. teardown part (tail): abandoned waits
+stall=$(run | grep -o '"[^"]*" action server not available' | sort -u | tr '\n' ';')
+tfe=$(run | grep "map_tide" | grep -ci "transform\|extrapolat\|lookup\|frame")
+lost=$(run | grep "failed to send response" | sed 's/^\(\[[^]]*\]\).*/\1/' | sort | uniq -c | tr -s ' \n' ' ')
+died=$(run | grep -c '\[sea_surface_estimator-[0-9]*\]: process has died')
+procs=$(run | grep -o '\[[^] ]*-[0-9]*\]: process started with pid' | sort -u | grep -c .)
+nzr=$(run | grep -c "Unable to connect to a Zenoh router")
+gap=$(run | sed 's/\x1b\[[0-9;]*m//g' \
+  | sed -nE 's/.*\[([0-9]+\.[0-9]+)\] \[[^]]*lifecycle_manager_navigation\]: (.*)$/\1 \2/p' \
+  | awk '{t=$1; $1=""; m=substr($0,2)}
+         pt!="" && pm ~ /^(Configuring|Activating) [A-Za-z0-9_]+$/ {g=t-pt; if (g>mx) {mx=g; ms=pm}; if (g>2) o=o sprintf("%s %.1f;", pm, g)}
+         {pt=t; pm=m} END {printf "%.2f|%s|%s", mx, ms, o}')
+IFS='|' read -r gmax gstep gover <<< "$gap"
 aband=$(tail -n +$((nl + 1)) "$log" | grep -o "Abandoning wait for the '[^']*' service response, due to shutdown" | grep -o "'[^']*'" | sort | uniq -c | tr -s ' \n' ' ')
 never=$(tail -n +$((nl + 1)) "$log" | grep -o "Abandoning wait for the '[^']*' service, due to shutdown" | grep -o "'[^']*'" | sort | uniq -c | tr -s ' \n' ' ')
 mx() { sort -g | tail -1; }
@@ -201,19 +245,25 @@ e_range=$(ev ROS_AUTOMATIC_DISCOVERY_RANGE); e_server=$(ev ROS_DISCOVERY_SERVER)
 fastdds shm clean >/dev/null 2>&1
 left=$(holders | tr '\n' ' ')   # after teardown nothing may hold the domain
 chk=clean; [ -n "$foreign" ] && chk="foreign during run: $foreign"; [ -n "$left" ] && chk="leftover after teardown: $left"
-echo "$(q "$cfg"),$(q "$lbl"),$n,$res,$secs,$st,$(q "$stall"),$tfe,$tmo,$(q "$e_range"),$(q "$e_server"),$(q "$e_rmw"),$l1,$c1,$i1,$(q "$lost"),$(q "$aband"),$(q "$never"),$(q "$sse"),$(q "$chk")" >> "$csv"
+echo "$(q "$cfg"),$(q "$lbl"),$n,$res,$secs,$st,$(q "$stall"),$tfe,$tmo,$(q "$e_range"),$(q "$e_server"),$(q "$e_rmw"),$l1,$c1,$i1,$(q "$lost"),$(q "$aband"),$(q "$never"),$(q "$sse"),$(q "$chk"),$procs,$dprocs,$pidx,$router,$nzr,$died,$gmax,$(q "$gstep"),$(q "$gover")" >> "$csv"
 [ -n "$left" ] && { echo "domain $dom still held: $left" >&2; exit 3; }
 exit 0
 ```
 
-The `range`, `server` and `rmw` columns come from the variables given to the launch (`envs`), not the caller's shell; a row whose values differ from the configuration table is a leak and voids the series.
+The `range`, `server` and `rmw` columns come from the variables given to the launch (`envs`), not the caller's shell; a row whose values differ from the configuration table is a leak and is void.
 
 ## Appendix B: rotating driver (`drive.sh <out-dir> <rounds> <load-label> <config>...`)
 
 ```bash
 #!/usr/bin/env bash
-here=$(dirname "$(readlink -f "$0")")   # run_nav2_stall.sh sits next to this file; any cwd works
-out=$1; rounds=$2; lbl=$3; shift 3; cfgs=("$@"); id=0
+here=$(dirname "$(readlink -f "$0")")   # run_nav2_stall.sh and make_compose_prefix.sh sit next to this file; any cwd works
+out=$1; rounds=$2; lbl=$3; shift 3; cfgs=(); id=${START_ID:-0}
+for c in "$@"; do   # zenoh only if installed (sanity step); said, not silent
+  if [ "$c" = zenoh ] && [ ! -f /opt/ros/rolling/lib/librmw_zenoh_cpp.so ]; then echo "skipping zenoh: rmw_zenoh_cpp not installed" >&2; continue; fi
+  cfgs+=("$c")
+done
+mkdir -p "$out"
+if printf '%s\n' "${cfgs[@]}" | grep -q '^compose'; then "$here/make_compose_prefix.sh" "$out/compose_prefix" || exit 6; fi
 if [ "$lbl" = stress ]; then
   stress-ng --cpu 4 --vm 2 --vm-bytes 2G --io 2 >/dev/null 2>&1 & sp=$!
   trap 'kill $sp 2>/dev/null' EXIT
@@ -225,3 +275,65 @@ for k in $(seq 0 $((rounds - 1))); do
   done
 done
 ```
+
+`START_ID` lets a later series (the 20/20 confirmation, replacement rounds) continue the run ids in the same out-dir. Typical calls: sanity, `drive.sh $OUT 1 idle base compose`; series, `drive.sh $OUT 10 idle base compose <localhost|compose_localhost> dserver cyclone zenoh [shmoff]`.
+
+## Appendix C: compose scratch prefix (`make_compose_prefix.sh <prefix-dir>`)
+
+Copies the installed ben_project11 prefix (share only) and applies the launch edit described above; Appendix A puts the copy first on `AMENT_PREFIX_PATH` for `compose` and `compose_localhost`, so `FindPackageShare('ben_project11')` resolves to it and nothing else changes. Each replacement must match exactly once or the script stops.
+
+```bash
+#!/usr/bin/env bash
+set -e
+src=${BEN_PREFIX:-/home/roland/project11/rolling/platforms/install/ben_project11}; dst=$1   # the installed prefix; works without a sourced chain
+rm -rf "$dst"; mkdir -p "$dst"; cp -a "$src/." "$dst/"
+python3 - "$dst/share/ben_project11/launch" <<'PY'
+import sys, pathlib
+d = pathlib.Path(sys.argv[1])
+def edit(name, old, new):
+    p = d / name; t = p.read_text()
+    assert t.count(old) == 1, (name, old[:60]); p.write_text(t.replace(old, new))
+# 1. ben_core_launch.py: compose Nav2
+edit('ben_core_launch.py', "'use_composition': 'False',", "'use_composition': 'True',")
+nav = 'navigation_launch.py'
+mc = """            LifecycleNode(
+                package='manda_coverage',
+                executable='manda_coverage_action_server',
+                name='manda_coverage',
+                output='screen',
+                respawn=use_respawn,
+                respawn_delay=2.0,
+                parameters=[configured_params],
+                arguments=['--ros-args', '--log-level', log_level],
+                remappings=remappings + [('soundings', 'sensors/mbes/soundings')],
+                namespace="",
+                emulate_tty=True
+            ),
+"""
+# 2. manda_coverage: out of the non-composed group, into a group of its own that runs in both modes
+edit(nav, mc, "")
+edit(nav, "    load_composable_nodes = GroupAction(",
+     "    load_manda_coverage = GroupAction(\n        actions=[\n            SetParameter('use_sim_time', use_sim_time),\n"
+     + mc + "        ],\n    )\n\n    load_composable_nodes = GroupAction(")
+edit(nav, "    ld.add_action(load_composable_nodes)\n",
+     "    ld.add_action(load_composable_nodes)\n    ld.add_action(load_manda_coverage)\n")
+# 3. composed node set = non-composed node set: no unmanaged bt_navigator; collision_monitor remapped as in the non-composed branch
+edit(nav, """                    ComposableNode(
+                        package='nav2_bt_navigator',
+                        plugin='nav2_bt_navigator::BtNavigator',
+                        name='bt_navigator',
+                        parameters=[configured_params],
+                        remappings=remappings,
+                    ),
+""", "")
+edit(nav, """                        name='collision_monitor',
+                        parameters=[configured_params],
+                        remappings=remappings
+                        + [('cmd_vel', 'piloting_mode/autonomous/cmd_vel')],""",
+"""                        name='collision_monitor',
+                        parameters=[configured_params],
+                        remappings=remappings,""")
+PY
+```
+
+If `compose` wins, the same three changes are made by hand in `launch/ben_core_launch.py` and `launch/navigation_launch.py` as the Stage 2 commit.
