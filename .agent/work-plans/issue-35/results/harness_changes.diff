@@ -1,0 +1,77 @@
+--- /tmp/claude-1000/s/872134685308/scratchpad/i35.2zKs/run_nav2_stall.plan.sh	2026-12-04 14:53:18.378605491 -0500
++++ /tmp/claude-1000/s/872134685308/scratchpad/i35.2zKs/run_nav2_stall.sh	2026-12-04 16:38:13.930796192 -0500
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env bash
+-cfg=$1; n=$2; out=$3; lbl=${4:-idle}; d="$out/$cfg-$n"; mkdir -p "$d/ros"
++cfg=$1; n=$2; out=$3; lbl=${4:-idle}; d="$out/$cfg-$n"; mkdir -p "$d/ros"; cd "$d" || exit 2   # never inherit the caller's cwd (a deleted cwd crashed bt_navigator)
+ CHAIN=${ROS_CHAIN:-"/opt/ros/rolling /home/roland/project11/rolling/underlay /home/roland/project11/rolling/core /home/roland/project11/rolling/platforms /home/roland/project11/rolling/sensors /home/roland/project11/rolling/simulation /home/roland/project11/rolling/ui"}
+ for p in $CHAIN; do if [ -f "$p/setup.bash" ]; then source "$p/setup.bash"; else source "$p/install/setup.bash"; fi; done
+ unset ROS_AUTOMATIC_DISCOVERY_RANGE ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT RMW_IMPLEMENTATION ROS_LOCALHOST_ONLY ROS_DOMAIN_ID \
+@@ -30,9 +30,9 @@
+ holders() { grep -azl "^ROS_DOMAIN_ID=$dom\$" /proc/[0-9]*/environ 2>/dev/null | sed 's#/proc/\([0-9]*\)/environ#\1#'; }
+ listening() { ss -Hltn "sport = :$zp" | grep -q .; }
+ csv="$out/results.csv"
+-HDR='config,load,run,result,secs,exit,stall,map_tide_errors,wait_for_service_timeout,range,server,rmw,max_load1,max_cpu_psi10,max_io_psi10,reply_lost,change_state_abandoned,service_never_found,sea_surface_estimator_state,domain_check,procs,domain_procs,pindex_errors,router,zenoh_no_router,sse_died,max_gap_s,max_gap_step,gaps_over_2s,open_step,step_gaps'
++HDR='config,load,run,result,secs,exit,stall,map_tide_errors,wait_for_service_timeout,range,server,rmw,max_load1,max_cpu_psi10,max_io_psi10,reply_lost,change_state_abandoned,service_never_found,sea_surface_estimator_state,domain_check,procs,domain_procs,pindex_errors,router,zenoh_no_router,sse_died,max_gap_s,max_gap_step,gaps_over_2s,open_step,step_gaps,map_tide_late,failed_node,rmw_procs'
+ [ -f "$csv" ] || echo "$HDR" > "$csv"
+-held() { echo "$(q "$cfg"),$(q "$lbl"),$n,domain_held,0,,\"\",0,$tmo,,,,,,,\"\",\"\",\"\",\"\",$(q "$1"),,,,,,,\"\",\"\",\"\",\"\"" >> "$csv"; echo "$1" >&2; exit 4; }
++held() { row="$(q "$cfg"),$(q "$lbl"),$n,domain_held,0,,\"\",0,$tmo,,,,,,,\"\",\"\",\"\",\"\",$(q "$1")"; pad=$(( $(tr -cd , <<< "$HDR" | wc -c) - 19 )); echo "$row$(printf '%*s' $pad '' | tr ' ' ,)" >> "$csv"; echo "$1" >&2; exit 4; }
+ # the domain (and, for zenoh, the router port) must be free before the launch
+ pre=$(holders | tr '\n' ' '); [ -n "$pre" ] && held "held before launch by: $pre"
+ [ "$cfg" = zenoh ] && listening && held "router port $zp held before launch"
+@@ -50,6 +50,8 @@
+ while :; do
+   if grep -q "Managed nodes are active" "$log"; then res=pass; break; fi
+   if grep -q "Aborting bringup" "$log"; then res=fail; break; fi
++  # a Nav2 server or container dying during bringup leaves lifecycle_manager waiting on change_state with no bound: classify now
++  if grep -qE '^\[ERROR\] \[(bt_navigator|controller_server|planner_server|smoother_server|behavior_server|velocity_smoother|collision_monitor|waypoint_follower|opennav_docking|manda_coverage_action_server|lifecycle_manager|component_container_isolated)-[0-9]+\]: process has died' "$log"; then sleep 1; res=crash; break; fi
+   if ! kill -0 "$pid" 2>/dev/null; then wait "$pid"; st=$?; res=exited; [ "$st" = 124 ] && res=timeout; break; fi
+   [ "$(echo "$(date +%s.%N) - $t0 > 180" | bc)" = 1 ] && break
+   sleep 1
+@@ -58,16 +60,19 @@
+ nl=$(wc -l < "$log"); tcls=$(date +%s.%N)   # log lines up to here are the run; lines after are the query window and teardown
+ # who holds the domain now, other than the launch's own process group (the server or router holds no domain)
+ hl=$(holders); dprocs=$(printf '%s' "$hl" | grep -c .)
++rprocs=0; for h in $hl; do grep -qE "librmw_(fastrtps_cpp|fastrtps_shared_cpp|cyclonedds_cpp|zenoh_cpp)\.so" /proc/$h/maps 2>/dev/null && rprocs=$((rprocs + 1)); done
+ mine=" $(pgrep -g "$pid" | tr '\n' ' ') "
+ foreign=""; for h in $hl; do [[ $mine == *" $h "* ]] || foreign+="$h "; done
+ # the estimator only: bounded, stderr kept, not_found and no_reply apart from the state
+ sse=absent
+ if [ "$res" != exited ]; then
+-  timeout 25 env "${envs[@]}" ROS_SUPER_CLIENT=true ros2 lifecycle get "/$SIM_NS/sea_surface_estimator" --no-daemon --spin-time 3 --timeout 10 > "$d/sse.out" 2> "$d/sse.err"; rc=$?
+-  if [ $rc = 0 ]; then sse=$(head -1 "$d/sse.out")
++  timeout -k 5 25 env "${envs[@]}" ROS_SUPER_CLIENT=true ros2 lifecycle get "/$SIM_NS/sea_surface_estimator" --no-daemon --spin-time 3 --timeout 10 > "$d/sse.out" 2> "$d/sse.err"; rc=$?
++  st_line=$(sed 's/\x1b\[[0-9;]*m//g' "$d/sse.out" | grep -m1 -E '^[a-z]+ \[[0-9]+\]$')   # zenoh logs can precede the state line
++  if [ -n "$st_line" ]; then sse=$st_line
+   elif grep -q "Node not found" "$d/sse.err"; then sse=not_found
+   else sse=no_reply; fi
+ fi
++nq=$(wc -l < "$log")
+ # teardown: SIGINT, bounded wait for the group, then SIGKILL; then the server or router
+ kill -INT -- "-$pid" 2>/dev/null
+ for _ in $(seq 15); do kill -0 -- "-$pid" 2>/dev/null || break; sleep 1; done
+@@ -84,12 +89,14 @@
+ [ "$pidx" -gt 0 ] && res=pindex   # a participant cap, not a discovery failure
+ # run part (head): stall, map_tide, lost reply, estimator deaths, process count, gaps. teardown part (tail): abandoned waits
+ stall=$(run | grep -o '"[^"]*" action server not available' | sort -u | tr '\n' ';')
+-tfe=$(run | grep "map_tide" | grep -ci "transform\|extrapolat\|lookup\|frame")
++tfe=$(run | grep "map_tide" | grep -v "Tide correction enabled" | grep -ci "transform\|extrapolat\|lookup\|frame")
++mtl=$(sed -n "$((nl + 1)),${nq}p" "$log" | grep "map_tide" | grep -v "Tide correction enabled" | grep -ci "transform\|extrapolat\|lookup\|frame")   # still failing after classification
++fnode=$(run | sed 's/\x1b\[[0-9;]*m//g' | grep -o "Failed to change state for node: [A-Za-z0-9_]*" | sed 's/.*: //' | sort -u | tr '\n' ';')
+ lost=$(run | grep "failed to send response" | sed 's/^\(\[[^]]*\]\).*/\1/' | sort | uniq -c | tr -s ' \n' ' ')
+ died=$(run | grep -c '\[sea_surface_estimator-[0-9]*\]: process has died')
+ procs=$(run | grep -o '\[[^] ]*-[0-9]*\]: process started with pid' | sort -u | grep -c .)
+ nzr=$(run | grep -c "Unable to connect to a Zenoh router")
+-gap=$(run | sed 's/\x1b\[[0-9;]*m//g' \
++gap=$(run | sed 's/\x1b\[[0-9;]*m//g; s/\r$//' \
+   | sed -nE 's/.*\[([0-9]+\.[0-9]+)\] \[[^]]*lifecycle_manager_navigation\]: (.*)$/\1 \2/p' \
+   | awk -v tc="$tcls" '{t=$1; $1=""; m=substr($0,2)}
+          pt!="" && pm ~ /^(Configuring|Activating) [A-Za-z0-9_]+$/ {g=t-pt; a=a sprintf("%s %.2f;", pm, g); if (g>mx) {mx=g; ms=pm}; if (g>2) o=o sprintf("%s %.1f;", pm, g)}
+@@ -104,6 +111,6 @@
+ fastdds shm clean >/dev/null 2>&1
+ left=$(holders | tr '\n' ' ')   # after teardown nothing may hold the domain
+ chk=clean; [ -n "$foreign" ] && chk="foreign during run: $foreign"; [ -n "$left" ] && chk="leftover after teardown: $left"
+-echo "$(q "$cfg"),$(q "$lbl"),$n,$res,$secs,$st,$(q "$stall"),$tfe,$tmo,$(q "$e_range"),$(q "$e_server"),$(q "$e_rmw"),$l1,$c1,$i1,$(q "$lost"),$(q "$aband"),$(q "$never"),$(q "$sse"),$(q "$chk"),$procs,$dprocs,$pidx,$router,$nzr,$died,$gmax,$(q "$gstep"),$(q "$gover"),$(q "$gopen"),$(q "$gall")" >> "$csv"
++echo "$(q "$cfg"),$(q "$lbl"),$n,$res,$secs,$st,$(q "$stall"),$tfe,$tmo,$(q "$e_range"),$(q "$e_server"),$(q "$e_rmw"),$l1,$c1,$i1,$(q "$lost"),$(q "$aband"),$(q "$never"),$(q "$sse"),$(q "$chk"),$procs,$dprocs,$pidx,$router,$nzr,$died,$gmax,$(q "$gstep"),$(q "$gover"),$(q "$gopen"),$(q "$gall"),$mtl,$(q "$fnode"),$rprocs" >> "$csv"
+ [ -n "$left" ] && { echo "domain $dom still held: $left" >&2; exit 3; }
+ exit 0

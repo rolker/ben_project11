@@ -1,0 +1,36 @@
+--- /dev/fd/63	2026-12-04 18:19:54.563387820 -0500
++++ /tmp/claude-1000/s/872134685308/scratchpad/i35.2zKs/series.sh	2026-12-04 15:37:47.963607067 -0500
+@@ -1,19 +1,19 @@
+ #!/usr/bin/env bash
+-here=$(dirname "$(readlink -f "$0")")   # run_nav2_stall.sh and make_compose_prefix.sh sit next to this file; any cwd works
+-out=$1; rounds=$2; lbl=$3; shift 3; cfgs=(); id=${START_ID:-0}
+-for c in "$@"; do   # zenoh only if installed (sanity step); said, not silent
+-  if [ "$c" = zenoh ] && [ ! -f /opt/ros/rolling/lib/librmw_zenoh_cpp.so ]; then echo "skipping zenoh: rmw_zenoh_cpp not installed" >&2; continue; fi
+-  cfgs+=("$c")
+-done
+-mkdir -p "$out"
+-if printf '%s\n' "${cfgs[@]}" | grep -q '^compose'; then "$here/make_compose_prefix.sh" "$out/compose_prefix" || exit 6; fi
+-if [ "$lbl" = stress ]; then
+-  stress-ng --cpu 4 --vm 2 --vm-bytes 2G --io 2 >/dev/null 2>&1 & sp=$!
+-  trap 'kill $sp 2>/dev/null' EXIT
+-fi
+-for k in $(seq 0 $((rounds - 1))); do
++# Appendix B's rotation, one round at a time, with the base gate (>=3 failures in 10) checked after each round
++here=$(dirname "$(readlink -f "$0")"); cd "$here" || exit 2; out=$1; lbl=$2; shift 2; cfgs=("$@"); id=${START_ID:-0}; R=${ROUNDS:-10}
++mkdir -p "$out"; [ -n "$SKIP" ] || { "$here/make_compose_prefix.sh" "$out/compose_prefix" || exit 6; }; skip=${SKIP:-0}
++for k in $(seq 0 $((R - 1))); do
+   for i in "${!cfgs[@]}"; do
+     c=${cfgs[$(( (i + k) % ${#cfgs[@]} ))]}; id=$((id + 1))
+-    "$here/run_nav2_stall.sh" "$c" "$id" "$out" "$lbl" || exit $?
++    [ $id -le $skip ] && continue
++    echo "$(date +%T) round $((k+1)) run $id $c" >&2
++    "$here/run_nav2_stall.sh" "$c" "$id" "$out" "$lbl" || { echo "abort: exit $? at run $id" >&2; exit 9; }
++    tail -1 "$out/results.csv" | cut -d, -f1,3,4,5 >&2
+   done
++  bf=$(python3 -c "
++import csv
++print(sum(1 for r in csv.DictReader(open('$out/results.csv')) if r['config']=='base' and r['domain_check']=='clean' and r['result'] not in ('pass','pindex','domain_held')))")
++  echo "after round $((k+1)): base failures $bf" >&2
++  if [ $((bf + R - 1 - k)) -lt 3 ]; then echo "GATE: base cannot reach 3 failures in 10; stopping" >&2; exit 0; fi
+ done
++echo "series done" >&2

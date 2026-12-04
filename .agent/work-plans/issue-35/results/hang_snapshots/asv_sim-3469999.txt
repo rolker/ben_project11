@@ -1,0 +1,119 @@
+run log: /tmp/claude-1000/s/872134685308/scratchpad/i35.2zKs/confirm/compose_localhost-152/launch.log  domain: 92  pid: 3469999  at 17:09:00
+tid 3469999 asv_sim wchan=hrtimer_nanosleep state=S
+tid 3470185 asv_sim-ust wchan=unix_stream_read_generic state=S
+tid 3470186 asv_sim-ust wchan=futex_do_wait state=S
+tid 3470370 asv_sim wchan=futex_do_wait state=S
+tid 3470371 asv_sim wchan=futex_do_wait state=S
+tid 3470372 asv_sim wchan=futex_do_wait state=S
+tid 3470373 asv_sim wchan=futex_do_wait state=S
+tid 3470374 asv_sim wchan=futex_do_wait state=S
+tid 3470375 asv_sim wchan=futex_do_wait state=S
+tid 3470376 asv_sim wchan=futex_do_wait state=S
+tid 3470377 asv_sim wchan=futex_do_wait state=S
+tid 3470378 asv_sim wchan=futex_do_wait state=S
+tid 3470379 asv_sim wchan=futex_do_wait state=S
+tid 3470380 asv_sim wchan=futex_do_wait state=S
+tid 3470381 asv_sim wchan=futex_do_wait state=S
+tid 3470382 asv_sim wchan=futex_do_wait state=S
+tid 3470383 asv_sim wchan=futex_do_wait state=S
+tid 3470384 asv_sim wchan=futex_do_wait state=S
+tid 3470385 asv_sim wchan=futex_do_wait state=S
+tid 3470386 asv_sim wchan=futex_do_wait state=S
+tid 3470387 asv_sim wchan=futex_do_wait state=S
+tid 3470388 asv_sim wchan=futex_do_wait state=S
+tid 3470700 asv_sim wchan=futex_do_wait state=S
+tid 3470701 asv_sim wchan=futex_do_wait state=S
+tid 3470702 dds.shm.wdog wchan=futex_do_wait state=S
+tid 3470703 dds.ev.0 wchan=futex_do_wait state=S
+tid 3470704 dds.udp.30446 wchan=__skb_wait_for_more_packets state=S
+tid 3470705 dds.shm.30447 wchan=futex_do_wait state=S
+tid 3470706 dds.udp.30447 wchan=__skb_wait_for_more_packets state=S
+tid 3470707 dds.asyn.0.0 wchan=futex_do_wait state=S
+tid 3470708 dds.tls.request wchan=futex_do_wait state=S
+tid 3470709 dds.asyn.0.1 wchan=futex_do_wait state=S
+tid 3470710 dds.tls.replies wchan=futex_do_wait state=S
+--- open /dev/shm
+      1 /dev/shm/fastdds_7995e15163f58914_el
+      1 /dev/shm/fastdds_f0cf1bb26d092c93_el
+      1 /dev/shm/fastdds_port30411_el
+      1 /dev/shm/fastdds_port30447_el
+      1 /dev/shm/fastdds_port7000_el
+      1 /dev/shm/fastdds_port7013
+     20 /dev/shm/shm-event-notifier-error-accounting-1665 (deleted)
+--- mapped /dev/shm
+/dev/shm/fastdds_24ba75256a459946
+/dev/shm/fastdds_2fad0ec31253631f
+/dev/shm/fastdds_48617203936c2719
+/dev/shm/fastdds_657abbb5b755bffa
+/dev/shm/fastdds_74fae475a7ed32dc
+/dev/shm/fastdds_7995e15163f58914
+/dev/shm/fastdds_7a52fb946203031d
+/dev/shm/fastdds_7b7c7dbfd94a18f6
+/dev/shm/fastdds_a06661a3c55d8f43
+/dev/shm/fastdds_d0a211b6648c8499
+/dev/shm/fastdds_f0cf1bb26d092c93
+/dev/shm/fastdds_f23bba1c39ed6142
+/dev/shm/fastdds_ffb0b7c62aae6815
+/dev/shm/fastdds_port30411
+/dev/shm/fastdds_port30413
+/dev/shm/fastdds_port30415
+/dev/shm/fastdds_port30417
+/dev/shm/fastdds_port30419
+/dev/shm/fastdds_port30421
+/dev/shm/fastdds_port30423
+/dev/shm/fastdds_port30425
+/dev/shm/fastdds_port30427
+/dev/shm/fastdds_port30429
+/dev/shm/fastdds_port30431
+/dev/shm/fastdds_port30433
+/dev/shm/fastdds_port30437
+/dev/shm/fastdds_port30439
+/dev/shm/fastdds_port30441
+/dev/shm/fastdds_port30443
+/dev/shm/fastdds_port30445
+/dev/shm/fastdds_port30447
+/dev/shm/fastdds_port30449
+/dev/shm/fastdds_port30451
+/dev/shm/fastdds_port30453
+/dev/shm/fastdds_port30455
+/dev/shm/fastdds_port30457
+/dev/shm/fastdds_port7000
+/dev/shm/fastdds_port7001
+/dev/shm/fastdds_port7002
+/dev/shm/fastdds_port7003
+/dev/shm/fastdds_port7004
+/dev/shm/fastdds_port7005
+/dev/shm/fastdds_port7006
+/dev/shm/fastdds_port7007
+/dev/shm/fastdds_port7008
+/dev/shm/fastdds_port7009
+/dev/shm/fastdds_port7010
+/dev/shm/fastdds_port7011
+/dev/shm/lttng-ust-wait-8
+/dev/shm/lttng-ust-wait-8-1000
+/dev/shm/sem.5h8jl1
+/dev/shm/shm-event-notifier-error-accounting-1665
+--- other silent processes in the domain
+3469029 ros2 main-wchan=ep_poll
+3469862 robot_state_pub main-wchan=futex_do_wait
+3469863 joint_state_pub main-wchan=hrtimer_nanosleep
+3469881 command_bridge_ main-wchan=hrtimer_nanosleep
+3469883 helm_manager main-wchan=futex_do_wait
+3469884 mission_manager main-wchan=hrtimer_nanosleep
+3469886 python3 main-wchan=hrtimer_nanosleep
+3469889 mru_transform_n main-wchan=futex_do_wait
+3469890 sea_surface_est main-wchan=futex_do_wait
+3469892 chart_datum_nod main-wchan=futex_do_wait
+3469894 s57_grids_node main-wchan=hrtimer_nanosleep
+3469896 component_conta main-wchan=futex_do_wait
+3469898 manda_coverage_ main-wchan=futex_do_wait
+3469902 asv_helm main-wchan=futex_do_wait
+3469999 asv_sim main-wchan=hrtimer_nanosleep
+3470018 mbes_sim main-wchan=hrtimer_nanosleep
+3470037 detections_to_p main-wchan=futex_do_wait
+3470042 cube_bathymetry main-wchan=hrtimer_nanosleep
+3470070 command_bridge_ main-wchan=hrtimer_nanosleep
+3470078 joy_node main-wchan=futex_do_wait
+3470084 joy_to_helm main-wchan=hrtimer_nanosleep
+3470096 CCOMAutonomousM main-wchan=poll_schedule_timeout.constprop.0
+3470103 recorder main-wchan=futex_do_wait
