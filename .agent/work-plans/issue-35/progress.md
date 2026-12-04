@@ -64,3 +64,11 @@ The measurements decide this. If a discovery setting fixes it, the fix goes at t
 - [ ] Change the pass criterion from 5 of 5 to 20 runs per configuration, all reaching "Managed nodes are active" (10 per configuration to rule configurations out), at the same load for baseline and fix runs.
 - [ ] Split to-do 4 (`map_tide` transform) into its own issue unless a measurement shows the same cause.
 - [ ] Record the load average, RMW version and run count with every result so the measurements can be compared with deadpool's.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 13:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: proceed; no scope change. Decisions for owner veto: pass criterion 20/20 per configuration at recorded, matched load (10 runs enough to rule a configuration out); the owning repository is named after the measurements; the Jazzy baseline is written as a runnable step for deadpool, off the critical path, run only on the owner's request; the map_tide transform failure stays recorded and is measured alongside (count per run), split to its own issue only if the owner says so)
+**After**: issue-actions
+**Decision**: proceed
