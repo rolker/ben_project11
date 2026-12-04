@@ -143,3 +143,11 @@ The plan is the right shape and answers the Issue Review. The harness needs smal
 **Plan**: `.agent/work-plans/issue-35/plan.md` at `e8b1744`
 
 Revision answering Plan Review c0cfd2d (checkpoint 2ec6d7e). Harness: teardown as code (SIGINT, 15 s bounded wait, SIGKILL, /proc environ domain check, `fastdds shm clean`), separate `exited` result with a final grep, quoted CSV with header and per-row environment and timeout, versions from `ros-rolling-fastdds` and the RMW without `ros2 doctor`. Load: idle first with 1 s /proc/loadavg and PSI cpu/io sampling per run; `stress-ng` CPU+VM+IO load, trap-stopped, only if idle does not reproduce; `yes` loops dropped. Config 4: per-run discovery server without `-i 0`, range unset. Statistics: baseline must show at least 3 failures in 10 at the committed 1000 ms before any judgment; configurations rotate round-robin; config 2 is cause-only and skips 20/20. Config 5 is now a normal rotation member; owner, 2026-12-04: "cyclone is installed" (ros-rolling-rmw-cyclonedds-cpp 4.2.3). Wall time recomputed: about 1.7 h idle path (40 runs plus 20 confirming), up to about 2.8 h if synthetic load is needed. Owner questions: install `stress-ng` (only if idle does not reproduce), split off `map_tide`, run the Jazzy baseline on deadpool. The owner should avoid heavy machine use during the series, or the PSI record will show it.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 13:57 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `de2f269`
+
+Addition per the host: the harness now greps each run's log (up to the end of the run, before teardown) for the #96 signatures `failed to send response` and `Abandoning wait for the '...change_state' service response`, recording the process or service each names, and records sea_surface_estimator's lifecycle state with `ros2 lifecycle get --no-daemon` because the node and launch_ros log no activation text (checked in sea_surface_estimator.hpp and launch_ros). New CSV columns reply_lost, change_state_abandoned, sea_surface_estimator_state. Rule added: if map_tide failures line up with these signatures, map_tide shares the fix; otherwise the host raises a separate issue with the owner. The split-off question is dropped from the owner questions. `bash -n` passes on both scripts.
