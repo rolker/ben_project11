@@ -25,7 +25,10 @@ What is checked:
   version is an error; planner_server_params gives exactly the parameter
   file before 1.5 and the file followed by GridBased.lookup_table_size
   20.0 from 1.5 on, and both planner_server descriptions carry it (the
-  override after the file, so that it wins).
+  override after the file, so that it wins);
+- the sim's scripts (start_ben_sim.bash, ben_sim_env.bash) are installed
+  to lib/ben_project11, parse (bash -n), and ben_sim_env.bash refuses to
+  run unsourced.
 
 The ROS 1 launch files (launch/*.launch) are not checked: they are XML for
 ROS 1, outside the launch/*.py set by their extension, and cannot run on
@@ -35,6 +38,7 @@ ROS 2.
 import ast
 import os
 import pathlib
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
@@ -392,3 +396,36 @@ def test_both_planner_servers_get_the_parameter_file_then_the_override(version):
         assert source is controller.param_file[0], kind
         assert type(source).__name__ == 'RewrittenYaml', kind
         assert list(evaluate_parameters(context, parameters[1:])) == expected, kind
+
+
+# The sim's scripts (ben_project11#35)
+
+SCRIPTS = ['start_ben_sim.bash', 'ben_sim_env.bash']
+
+
+@pytest.mark.parametrize('name', SCRIPTS)
+def test_script_is_installed_and_parses(name):
+    path = PREFIX / 'lib' / PACKAGE / name
+    assert path.is_file() and os.access(path, os.X_OK), path
+    subprocess.run(['bash', '-n', str(path)], check=True)
+
+
+def test_ben_sim_env_refuses_to_run_unsourced():
+    path = PREFIX / 'lib' / PACKAGE / 'ben_sim_env.bash'
+    result = subprocess.run(['bash', str(path)], capture_output=True, text=True)
+    assert result.returncode == 1
+    assert 'source this file' in result.stderr
+
+
+def test_ben_sim_env_sets_the_rmw_when_sourced(tmp_path):
+    path = PREFIX / 'lib' / PACKAGE / 'ben_sim_env.bash'
+    # A stub ros2 first on PATH: the daemon stop must not reach a real daemon.
+    stub = tmp_path / 'ros2'
+    stub.write_text('#!/bin/sh\nexit 0\n')
+    stub.chmod(0o755)
+    environment = dict(os.environ, PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+                       RMW_IMPLEMENTATION='rmw_fastrtps_cpp')
+    result = subprocess.run(
+        ['bash', '-c', f'source "{path}" && echo "rmw=$RMW_IMPLEMENTATION"'],
+        capture_output=True, text=True, env=environment, check=True)
+    assert 'rmw=rmw_zenoh_cpp' in result.stdout

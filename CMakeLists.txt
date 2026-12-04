@@ -5,6 +5,10 @@ find_package(ament_cmake REQUIRED)
 
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
+# The ben sim's start script (rmw_zenoh_cpp and its router, ben_project11#35)
+# and the file other shells source to join it.
+install(PROGRAMS scripts/start_ben_sim.bash scripts/ben_sim_env.bash
+  DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
