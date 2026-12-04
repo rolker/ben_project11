@@ -127,3 +127,11 @@ The plan is the right shape and answers the Issue Review. The harness needs smal
 - [ ] Sample load and PSI (cpu, io) once a second during each run; run L0 baseline first; use synthetic load only if needed, `stress-ng` CPU+VM+IO in preference to `yes`, killed by a trap.
 - [ ] Add a baseline gate (at least 3 failures in 10 at the measured load, at the committed 1000 ms) before judging configurations; interleave configurations; exclude config 2 from the 20/20 step.
 - [ ] Discovery server: drop `-i 0`, start it per run, unset `ROS_AUTOMATIC_DISCOVERY_RANGE` for config 4.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 13:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: revise per Plan Review c0cfd2d, all of it: harness teardown/cleanup as code, shm clean, exited result, per-run env in CSV, fastdds version and RMW recording without ros2 daemon; load: idle-first with 1 s /proc/loadavg + PSI sampling, synthetic load (stress-ng, CPU+mem+IO, trap-stopped) only if idle does not reproduce, no yes loops; per-run discovery server, no -i 0, unset discovery range; baseline must reproduce (>=3/10) before judging; measure at ben's committed 1000 ms; rotate configurations; config 2 is cause-only)
+**After**: plan
+**Decision**: revise
