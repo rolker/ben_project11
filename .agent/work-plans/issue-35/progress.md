@@ -599,3 +599,60 @@ The approach matches the checkpoint and both host decisions, and the RMW reaches
 **Plan**: `.agent/work-plans/issue-35/plan.md` at `e9a5a0c`
 
 Stage 2 revised per Plan Review 2f88430 and Checkpoint 556df6f. Must-fix: (1) acceptance is 20/20 of a new `zenoh_script` harness configuration (Appendix D) that runs `start_ben_sim.bash` with no ZENOH_* overrides, requires 7447 free before and after (a leak is a void row and stops the series), and probes on Zenoh defaults; (2) the script backgrounds the launch, forwards INT/TERM and HUP-as-TERM (launch has no SIGHUP handler), and waits in a loop; (3) `rmw_zenohd` is started directly under setsid and stopped by process group, the SIGKILL leak is documented, and the harness teardown bound for this configuration is 30 s. Suggestions folded in: listener identity check (exit 3 on a non-router), owner and domain printed, inherited ZENOH_* unset, keyexpr and exit -6 counted in every row plus a source-build skew check for the Jazzy backport, the guard via `IfCondition(is_simulator)`, and `ben_sim_env.bash` for per-shell opt-in. Open questions all answered (router stops with the sim; shells opt in; script here; warn not refuse).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-04 18:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #35 — Ben sim on Rolling: Nav2 bringup stalls in 2 of 3 runs
+**Plan**: `.agent/work-plans/issue-35/plan.md` at `e9a5a0c` (round 2; Plan Authored entry 4a184d6)
+**Branch**: `feature/issue-35`
+**Dispatch**: resumed (agent a8058c68f8fed4f0f, resume 1 of 3)
+
+Scope: the revision only, checked against Plan Review 2f88430. Ready, with two small edits to fold in during implementation (findings 1 and 2); neither needs another review round.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | 6 files, one PR; follow-ups unchanged. |
+| Issue alignment | Good | Owner answers (556df6f) recorded; Serves line unchanged (none recorded; goal 1 context). |
+| File targeting | Good | `ben_sim_env.bash` added for per-shell opt-in. |
+| Consequences | Good | Teardown bound, Jazzy source-vs-apt skew check, SIGKILL leak all listed. |
+| Principle alignment | Good | Acceptance now measures the shipped script (`zenoh_script`, Appendix D). |
+| ADR compliance | Good | 0013/0014 as stated. |
+| ROS conventions | Good | Guard uses `IfCondition(is_simulator)` evaluated through the context; boat path silent and tested. |
+
+### 2f88430 findings, status
+
+- 1 (acceptance through the script): addressed by Appendix D.
+- 2 (signals): addressed. Background launch, `wait` loop, INT and TERM forwarded, HUP forwarded as TERM. Verified: installed `launch/launch_service.py` handles only SIGINT and SIGTERM (lines 228-229), so HUP→TERM is right.
+- 3 (router stop): addressed. Direct `rmw_zenohd` under `setsid`, pid from `ss -p`, INT to the group, 5 s, then KILL. SIGKILL leak documented. A 30 s bound covers launch's own escalation (about 10 s) plus the 5 s.
+- 4 (router identity), 5 (domain, `ZENOH_*` unset), 6 (keyexpr, -6), 7 (boat guard), 8 (helper): all addressed.
+
+### Findings
+
+1. **[Fold in: Appendix D leak path]** `pkill -INT/-KILL -x rmw_zenohd` kills every rmw_zenohd the user owns, not only this run's. "7447 was free before" does not make that safe: another agent's Stage 1-style router on a private port, started during the series, would be killed too. The pre-series `pgrep` check covers only the start. Kill by the router's own group instead (`rpid` is already parsed: `kill -INT -- -$(ps -o pgid= -p $rpid)`), with `pkill` only as a fallback when `rpid` is empty.
+2. **[Fold in: sigabrt column]** `process has died [pid …, exit code -6` counts aborts during teardown too. Nodes aborting on SIGINT shutdown is common and unrelated to skew, so the 20/20 could fail for the wrong reason. Count -6 deaths before the harness's SIGINT apart from those after (split the log at the teardown time, or use the per-line timestamps). Only the former fail the row; report the latter.
+3. **[Suggestion]** Narrow the keyexpr grep to `invalid .*keyexpr` (the library's message). `ROS_LOG_DIR` now also holds the router's log, and a benign zenoh line containing "keyexpr" would fail a row. Lines are counted twice (stdout `$log` plus `launch.log`), which is harmless for a non-zero test.
+4. **[Suggestion]** A tmux kill-session hangs up the pty. The kernel then sends SIGHUP to the whole foreground group, so launch and the nodes die at once with no orderly teardown, before the script's forwarded TERM arrives. The script's EXIT trap still stops the router. The planned hand check `kill -HUP <script pid>` does not model this; note it in the script header or also test with `tmux kill-session`.
+5. **[Minor]** For another user's socket, the reuse check accepts any `rmw_zenohd` on the host (`ps -C`), even one on another port while 7447 holds something else. That is rare; say so in the header.
+6. **[Minor]** A background job in a non-interactive bash gets stdin from /dev/null. Nothing in the sim should read stdin, but note it if a node ever prompts.
+
+Appendix D otherwise checks out:
+- 7447 free before the run (`held`, exit 4) and free after teardown (`router_leaked`, void, exit 3).
+- The teardown loop waits for the whole process group, which includes the script's EXIT trap, so the after-check sees the trap's result.
+- The leaked router carries the run's `ROS_DOMAIN_ID`, so the domain-holder check backs the port check up.
+- The probe gets Zenoh with the default session config while the router is up. `e_rmw` comes from the script's own line.
+
+### Summary
+
+All 2f88430 findings are addressed and the two planner choices (HUP→TERM, `setsid` with a group stop and a 30 s bound) are sound. Ready to implement, with findings 1 and 2 folded into Appendix D.
+
+### Recommended Actions
+
+- [ ] Appendix D leak path: kill by `rpid`'s process group, not `pkill -x`.
+- [ ] Split the `sigabrt` count at the teardown time; only pre-teardown -6 deaths fail a row.
+- [ ] Optional: narrow the keyexpr pattern; note the tmux HUP behavior and the `ps -C` reuse limit in the script header.
