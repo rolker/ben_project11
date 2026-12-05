@@ -50,3 +50,11 @@ issue: 36
 - [ ] Split the investigation into three steps (s57 get_datasets client, 0-pose plan, NavigatorMutex record), and run each several times, since the two failures differ.
 - [ ] Reproduce the s57 client "not ready" with a client created at the same time as the server and with a delayed one, on Zenoh and again on another RMW if feasible, to separate s57_layer handling from rmw_zenoh.
 - [ ] Define "done" as a concrete CAMP-commanded line mission, with N repeated completions and logs kept under `.agent/work-plans/issue-36/results/`, so the milestone is checkable.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-05 04:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the three Actions are approach, folded into the plan: stage the work with repeat runs; reproduce the s57 "not ready" with simultaneous and delayed clients; done = repeated line-mission completions with logs under results/. Agents command the mission through the same ROS interface CAMP uses; the owner's own CAMP run is the final acceptance and the default-branch gate.)
+**After**: issue-actions
+**Decision**: proceed
