@@ -418,3 +418,24 @@ Specialists: static (pytest 81 passed; shellcheck not installed), governance, pl
   - `enp128s31f6` sent 80 KB and 100 KB in the 22 s runs, against a 129 KB idle baseline over 22 s (other processes on this machine). No packet capture (no root).
 - No new acceptance: SUBNET is the default the 10 of 10 ran with (the driver unset the range; no static peers were set), the sim URI is unchanged, and the warning stays silent with the sim's URI. The signal changes touch only the start and the pre-launch window.
 - Cleanup: no pub, echo or daemon left; the reviewer's four untracked `review-*` files deleted, not committed; nothing pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-05 17:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-36 at `53de499`
+**Base**: origin/rolling
+**Depth**: Standard (reason: whole-branch diff as in round 1: 8 code files, signal handling and RMW/env changes in the sim's start scripts)
+**Must-fix**: 1 | **Suggestions**: 4
+**Round**: 2 | **Ship**: continue — round 2: 1 must-fix, a correctness concern with a choice of fix (resend vs marker), not marked mechanical
+
+Specialists: static (bash -n clean; colcon test 109 passed, 0 failures; shellcheck not installed; flake8 hits in ben_core_launch.py are the file's existing 2-space style), governance (no concerns; the Cyclone and loopback decisions are owner checkpoints), plan drift (none beyond the checkpointed deviations), Claude adversarial, gemini and codex (both complete). All 8 round-1 items are addressed as the Implementation entry 53de499 says: SUBNET exported and static peers unset in both scripts with tests; the 32-cap wording; README lists; nav2 comment; URI quoted; ElementTree, daemon-stop and pre-launch exit tests. Dropped: codex's `context.environment` point (in Rolling's launch it returns `os.environ`, so the warning sees SetEnvironmentVariable), codex's URI-disclosure and readonly-variable points, gemini's empty-URI, package.xml, tolerance-bound and plan-drift points.
+
+### Findings
+- [ ] (must-fix) A TERM sent to the launch job before its bash has reset the inherited traps is lost: the child's bash catches it with the parent's trap handler and drops it at the reset, and the launch keeps running. Reproduced here 5 of 200 runs (subagent: 3/300, 4/400) with `exec sleep` in place of the launch. It hits the held signal (line 154) and a signal forwarded right after `launch_pid=$!` (line 100, also gemini for INT). The header and the comment at lines 88-94 say TERM is not lost. Fix: e.g. a marker file the parent writes before forwarding and the child checks after `trap - INT QUIT` (exit 143 if present), or resend while `kill -0` succeeds after a short delay (subagent: 0/400 lost); or correct the comments — `scripts/start_ben_sim.bash:88-109,151-154`
+- [ ] (suggestion) `rmw_warning`'s substring check stays silent for a URI that lists `lo` plus a LAN interface, puts it in a `<Domain id=...>` for another domain, or in an XML comment; it warns on an equivalent element with other attribute order. Compare with the script's exact URI, or parse it (found by codex, gemini and Claude) — `launch/ben_core_launch.py:22,37`
+- [ ] (suggestion) `assert_discovery_named` with an unset value checks for the literal `...=None`, so its negative assertion is vacuous in the None cases; assert the prefix is absent — `test/test_launch_and_config.py:532-535`
+- [ ] (suggestion) The pre-launch signal test depends on the stub's `sleep 1` (a loaded runner can reach the launch first); use a handshake file. The held-signal test only checks `on_signal` extracted by sed, not the forward at line 154 — `test/test_launch_and_config.py:566-568,678-704`
+- [ ] (suggestion) README says `ben_sim_env.bash` names each inherited value it replaces, but it replaces `RMW_IMPLEMENTATION` silently; name it as `start_ben_sim.bash` does, or reword — `README.md:68`, `scripts/ben_sim_env.bash:30`
