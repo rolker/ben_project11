@@ -529,3 +529,18 @@ None.
 
 ### Checks
 - `colcon test --packages-select ben_project11 --parallel-workers 4`: Summary: 127 tests, 0 errors, 0 failures, 0 skipped
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-05 18:15 -05:00
+**By**: Claude Code Agent (Claude Opus 5.5)
+**Verdict**: approved
+
+**PR**: #38 at `d8f331b`
+**Depth**: Light (reason: scoped per handoff: the only code change since the Integrated Review at ae2430c is a 3-line comment fix, c488882; the whole PR had three pre-push rounds, the last approved at e034006)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Checked: `git diff ae2430c HEAD` touches only `scripts/start_ben_sim.bash` (header lines 17-20, comment only) and this progress.md. The new wording matches the code: on_signal records INT/TERM in the marker (HUP recorded as TERM), the job exits 130/143 from the marker after `trap - INT QUIT TERM HUP`, and forward() sends INT as TERM while the job is still bash, which ends it with 143 under the default TERM disposition. `bash -n` passes; shellcheck is not installed on this machine. Cross-model not dispatched (scoped re-check of a comment-only change).
+
+### Findings
+- [ ] No issues found. LGTM.
