@@ -232,3 +232,12 @@ Stage 1 complete; owner picks fixes. Results: `.agent/work-plans/issue-36/result
 **Decided-by**: owner, at the Stage 1 checkpoint (Stage 1 entry e2931bd, partial by design). Mode A: "Workaround only" (fix in rolker/s57_tools, no upstream rmw_zenoh issue) -> opened rolker/s57_tools#70. Mode B: "Both" (set general_goal_checker.path_length_tolerance in ben's config/nav2_params.yaml here, under #36; CrabbingPathFollower follow-up) -> opened rolker/unh_marine_navigation#132. NavigatorMutex: "Leave it (Recommended)" (false alarm from mission_manager's triple goal; recorded only, for the owner's command-path review).
 **After**: phase-failed
 **Decision**: retry
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-05 06:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner (restates Checkpoint 3955c3d with the **Phase** field it lacked; decisions unchanged)
+**After**: phase-failed
+**Phase**: implement
+**Decision**: retry
