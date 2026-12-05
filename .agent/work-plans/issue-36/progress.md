@@ -506,3 +506,11 @@ No GitHub reviews or conversation comments on the PR (no Copilot review was requ
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-05 13:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: Integrated Review ae2430c has one open finding, the wording of the start_ben_sim.bash header at lines 17-19. It is one comment line, cheaper to fix than to defer. The PR body does have a `## Decision summary`; the triage's "none yet" was wrong.)
+**After**: findings
+**Decision**: address
