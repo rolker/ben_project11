@@ -27,19 +27,21 @@ What is checked:
   20.0 from 1.5 on, and both planner_server descriptions carry it (the
   override after the file, so that it wins);
 - the RMW warning of ben_core_launch.py: rmw_warning gives a message for an
-  unset RMW and for rmw_fastrtps_cpp and none for rmw_zenoh_cpp; the
+  unset RMW and for rmw_fastrtps_cpp and rmw_zenoh_cpp and none for
+  rmw_cyclonedds_cpp; the
   launch description runs it only when is_simulator is true (evaluated
   through a LaunchContext), so the real boat (is_simulator false) logs
   nothing;
 - the sim's scripts (start_ben_sim.bash, ben_sim_env.bash) are installed
   to lib/ben_project11, parse (bash -n), and ben_sim_env.bash refuses to
-  run unsourced and, sourced, sets the RMW and unsets inherited Zenoh
-  config overrides;
-- start_ben_sim.bash against stub ros2, ss and router children: a missing
-  ss exits 2 before any router starts; a router it started is stopped
-  after the 10 s readiness timeout and on INT, TERM or HUP during the
-  wait; signals are forwarded to the launch (HUP as TERM) and its status
-  returned; the launch and the router inherit INT and QUIT not ignored.
+  run unsourced and, sourced, sets the RMW and replaces an inherited
+  CYCLONEDDS_URI with the sim's, naming it; both scripts carry the same
+  CYCLONEDDS_URI;
+- start_ben_sim.bash against a stub ros2: a missing package exits 2 before
+  any launch; the launch gets RMW_IMPLEMENTATION=rmw_cyclonedds_cpp and the
+  sim's CYCLONEDDS_URI, an inherited one replaced and named; signals are
+  forwarded to the launch (HUP as TERM) and its status returned; the launch
+  inherits INT and QUIT not ignored.
 
 The ROS 1 launch files (launch/*.launch) are not checked: they are XML for
 ROS 1, outside the launch/*.py set by their extension, and cannot run on
@@ -49,7 +51,6 @@ ROS 2.
 import ast
 import os
 import pathlib
-import shutil
 import signal
 import subprocess
 import sys
@@ -446,36 +447,46 @@ def test_ben_sim_env_refuses_to_run_unsourced():
     assert 'source this file' in result.stderr
 
 
+SIM_URI = ('<CycloneDDS><Domain><Discovery><ParticipantIndex>none</ParticipantIndex>'
+           '</Discovery></Domain></CycloneDDS>')
+
+
+def test_both_scripts_carry_the_same_cyclonedds_uri():
+    for name in SCRIPTS:
+        text = (PREFIX / 'lib' / PACKAGE / name).read_text()
+        assert SIM_URI in text, name
+
+
 def test_ben_sim_env_sets_the_rmw_when_sourced(tmp_path):
     path = PREFIX / 'lib' / PACKAGE / 'ben_sim_env.bash'
     # A stub ros2 first on PATH: the daemon stop must not reach a real daemon.
     stub = tmp_path / 'ros2'
     stub.write_text('#!/bin/sh\nexit 0\n')
     stub.chmod(0o755)
-    zenoh = ['ZENOH_CONFIG_OVERRIDE', 'ZENOH_SESSION_CONFIG_URI', 'ZENOH_ROUTER_CONFIG_URI']
     environment = dict(os.environ, PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-                       RMW_IMPLEMENTATION='rmw_fastrtps_cpp',
-                       **{name: f'/stub/{name}' for name in zenoh})
-    report = ' '.join(f'{name}=${{{name}-unset}}' for name in zenoh)
+                       RMW_IMPLEMENTATION='rmw_fastrtps_cpp', CYCLONEDDS_URI='/stub/uri.xml')
     result = subprocess.run(
-        ['bash', '-c', f'source "{path}" && echo "rmw=$RMW_IMPLEMENTATION {report}"'],
+        ['bash', '-c', f'source "{path}" && echo "rmw=$RMW_IMPLEMENTATION" && '
+                       'echo "uri=$CYCLONEDDS_URI"'],
         capture_output=True, text=True, env=environment, check=True)
-    assert 'rmw=rmw_zenoh_cpp' in result.stdout
-    for name in zenoh:
-        assert f'{name}=unset' in result.stdout
-        assert f'unsetting inherited {name}=/stub/{name}' in result.stderr
+    assert 'rmw=rmw_cyclonedds_cpp' in result.stdout
+    assert f'uri={SIM_URI}' in result.stdout
+    assert 'replacing inherited CYCLONEDDS_URI=/stub/uri.xml' in result.stderr
 
 
-# start_ben_sim.bash against stub children (ben_project11#35). Stubs on PATH
-# stand in for ros2, ss and the router: nothing binds 7447 and no ROS
-# process starts. The stub ss reports a listener only once the stub router
-# has written the `listening` file, with the router's pid.
+# start_ben_sim.bash against a stub ros2 on PATH (ben_project11#35, #36): no
+# ROS process starts. The stub launch records its environment and its
+# ignored signals.
 
 STUB_ROS2 = """#!/bin/bash
 case "$1" in
-  pkg) echo "$STUB_DIR/prefix" ;;
+  pkg)
+    [ "$3" = "${STUB_MISSING:-}" ] && exit 1
+    echo "$STUB_DIR/prefix" ;;
   launch)
     grep SigIgn /proc/self/status > "$STUB_DIR/launch_sigign"
+    echo "rmw=$RMW_IMPLEMENTATION" > "$STUB_DIR/launch_env"
+    echo "uri=$CYCLONEDDS_URI" >> "$STUB_DIR/launch_env"
     if [ -n "${STUB_LAUNCH_WAITS:-}" ]; then
       # Record the first signal and exit 7, as launch exits on its own.
       trap 'echo INT > "$STUB_DIR/launch_got"; exit 7' INT
@@ -487,22 +498,6 @@ case "$1" in
 esac
 """
 
-STUB_SS = """#!/bin/bash
-[ -f "$STUB_DIR/listening" ] || exit 0
-pid=$(cat "$STUB_DIR/listening")
-case "$1" in
-  *p*) echo "LISTEN 0 128 0.0.0.0:7447 0.0.0.0:* users:((\"rmw_zenohd\",pid=$pid,fd=3))" ;;
-  *) echo "LISTEN 0 128 0.0.0.0:7447 0.0.0.0:*" ;;
-esac
-"""
-
-STUB_ROUTER = """#!/bin/bash
-echo $$ > "$STUB_DIR/router_pid"
-grep SigIgn /proc/self/status > "$STUB_DIR/router_sigign"
-[ -n "${STUB_ROUTER_LISTENS:-}" ] && echo $$ > "$STUB_DIR/listening"
-exec sleep 60
-"""
-
 
 def write_stub(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -510,20 +505,14 @@ def write_stub(path, text):
     path.chmod(0o755)
 
 
-def stub_environment(tmp_path, with_ss=True, **extra):
+def stub_environment(tmp_path, **extra):
     bin_dir = tmp_path / 'bin'
     write_stub(bin_dir / 'ros2', STUB_ROS2)
-    write_stub(tmp_path / 'prefix' / 'lib' / 'rmw_zenoh_cpp' / 'rmw_zenohd', STUB_ROUTER)
-    if with_ss:
-        write_stub(bin_dir / 'ss', STUB_SS)
-        path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
-    else:
-        # Only the tools the script needs before its ss check: no ss.
-        for tool in ['bash', 'env', 'grep', 'cat']:
-            (bin_dir / tool).symlink_to(shutil.which(tool))
-        path = str(bin_dir)
-    return dict(os.environ, PATH=path, STUB_DIR=str(tmp_path),
-                ROS_LOG_DIR=str(tmp_path / 'log'), **extra)
+    environment = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+                       STUB_DIR=str(tmp_path))
+    environment.pop('CYCLONEDDS_URI', None)
+    environment.update(extra)
+    return environment
 
 
 def start_ben_sim(environment):
@@ -537,16 +526,6 @@ def start_ben_sim(environment):
         text=True, preexec_fn=defaults)
 
 
-def alive(pid):
-    # A zombie counts as stopped: once the script exits, its children are
-    # reaped by whoever adopts them, a moment later.
-    try:
-        stat = pathlib.Path(f'/proc/{pid}/stat').read_text()
-    except FileNotFoundError:
-        return False
-    return stat.rsplit(')', 1)[1].split()[0] != 'Z'
-
-
 def wait_for(path, timeout=10.0):
     deadline = time.monotonic() + timeout
     while not path.exists() or not path.read_text().strip():
@@ -555,87 +534,76 @@ def wait_for(path, timeout=10.0):
     return path.read_text().strip()
 
 
-def assert_router_stopped(tmp_path):
-    pid = int(wait_for(tmp_path / 'router_pid'))
-    try:
-        assert not alive(pid), f'router {pid} left running'
-    finally:
-        if alive(pid):
-            os.kill(pid, signal.SIGKILL)
-
-
-def test_start_ben_sim_needs_ss(tmp_path):
-    process = start_ben_sim(stub_environment(tmp_path, with_ss=False))
+@pytest.mark.parametrize('package', ['rmw_cyclonedds_cpp', 'marine_simulation'])
+def test_start_ben_sim_needs_its_packages(tmp_path, package):
+    process = start_ben_sim(stub_environment(tmp_path, STUB_MISSING=package))
     _, stderr = process.communicate(timeout=30)
     assert process.returncode == 2, stderr
-    assert 'ss not found' in stderr
-    assert not (tmp_path / 'router_pid').exists()
+    assert f'package {package} not found' in stderr
+    assert not (tmp_path / 'launch_env').exists()
 
 
-def test_start_ben_sim_stops_its_router_after_the_timeout(tmp_path):
-    process = start_ben_sim(stub_environment(tmp_path))
+@pytest.mark.parametrize('inherited', [None, '/stub/uri.xml'])
+def test_start_ben_sim_runs_the_launch_on_cyclone(tmp_path, inherited):
+    extra = {'RMW_IMPLEMENTATION': 'rmw_fastrtps_cpp'}
+    if inherited:
+        extra['CYCLONEDDS_URI'] = inherited
+    process = start_ben_sim(stub_environment(tmp_path, **extra))
+    stdout, stderr = process.communicate(timeout=30)
+    assert process.returncode == 0, stdout + stderr
+    lines = (tmp_path / 'launch_env').read_text().splitlines()
+    assert lines == ['rmw=rmw_cyclonedds_cpp', f'uri={SIM_URI}']
+    assert 'RMW_IMPLEMENTATION=rmw_cyclonedds_cpp (was rmw_fastrtps_cpp)' in stdout
+    assert ('replacing inherited CYCLONEDDS_URI' in stderr) == bool(inherited)
+
+
+def test_start_ben_sim_returns_the_launch_status(tmp_path):
+    process = start_ben_sim(stub_environment(tmp_path, STUB_LAUNCH_STATUS='5'))
     _, stderr = process.communicate(timeout=30)
-    assert process.returncode == 3, stderr
-    assert 'did not listen on 7447 within 10 s' in stderr
-    assert_router_stopped(tmp_path)
-
-
-@pytest.mark.parametrize('signum', [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
-def test_start_ben_sim_stops_its_router_on_a_signal_during_the_wait(tmp_path, signum):
-    process = start_ben_sim(stub_environment(tmp_path))
-    wait_for(tmp_path / 'router_pid')
-    process.send_signal(signum)
-    _, stderr = process.communicate(timeout=20)
-    # 128 + the signal, from the trap: not the 10 s timeout's 3.
-    assert process.returncode == 128 + signum, stderr
-    assert 'did not listen' not in stderr
-    assert_router_stopped(tmp_path)
+    assert process.returncode == 5, stderr
 
 
 @pytest.mark.parametrize('signum, forwarded', [
     (signal.SIGINT, 'INT'), (signal.SIGTERM, 'TERM'), (signal.SIGHUP, 'TERM')])
 def test_start_ben_sim_forwards_signals_to_the_launch(tmp_path, signum, forwarded):
-    process = start_ben_sim(stub_environment(
-        tmp_path, STUB_ROUTER_LISTENS='1', STUB_LAUNCH_WAITS='1'))
+    process = start_ben_sim(stub_environment(tmp_path, STUB_LAUNCH_WAITS='1'))
     wait_for(tmp_path / 'launch_ready')
     process.send_signal(signum)
     _, stderr = process.communicate(timeout=20)
     assert (tmp_path / 'launch_got').read_text().strip() == forwarded
     assert process.returncode == 7, stderr   # the launch's own status
-    assert_router_stopped(tmp_path)
 
 
 def ignored_signals(path):
     # The SigIgn line of /proc/<pid>/status: a hex mask, bit n-1 for signal n.
-    # The stubs read grep's own (/proc/self), not their own: bash ignores
-    # QUIT in itself and restores it in what it execs, so a stub's $$ would
+    # The stub reads grep's own (/proc/self), not its own: bash ignores
+    # QUIT in itself and restores it in what it execs, so the stub's $$ would
     # show QUIT ignored whatever it was given; grep shows what it inherited,
-    # as ros2 launch and rmw_zenohd would.
+    # as ros2 launch would.
     mask = int(path.read_text().split()[1], 16)
     return {signum for signum in (signal.SIGINT, signal.SIGQUIT)
             if mask & (1 << (signum - 1))}
 
 
-def test_start_ben_sim_children_keep_int_and_quit(tmp_path):
-    process = start_ben_sim(stub_environment(tmp_path, STUB_ROUTER_LISTENS='1'))
+def test_start_ben_sim_launch_keeps_int_and_quit(tmp_path):
+    process = start_ben_sim(stub_environment(tmp_path))
     stdout, stderr = process.communicate(timeout=30)
     assert process.returncode == 0, stdout + stderr
     assert ignored_signals(tmp_path / 'launch_sigign') == set()
-    assert ignored_signals(tmp_path / 'router_sigign') == set()
-    assert_router_stopped(tmp_path)
 
 
 # The RMW warning of ben_core_launch.py (ben_project11#35)
 
 
-@pytest.mark.parametrize('rmw', [None, '', 'rmw_fastrtps_cpp', 'rmw_cyclonedds_cpp'])
+@pytest.mark.parametrize('rmw', [None, '', 'rmw_fastrtps_cpp', 'rmw_zenoh_cpp'])
 def test_rmw_warning_for_other_rmws(rmw):
     message = load('ben_core_launch.py').rmw_warning(rmw)
-    assert 'start_ben_sim.bash' in message and 'ben_project11#35' in message
+    assert 'start_ben_sim.bash' in message and 'rmw_cyclonedds_cpp' in message
+    assert 'ben_project11#35' in message and 'ben_project11#36' in message
 
 
-def test_no_rmw_warning_on_zenoh():
-    assert load('ben_core_launch.py').rmw_warning('rmw_zenoh_cpp') is None
+def test_no_rmw_warning_on_cyclone():
+    assert load('ben_core_launch.py').rmw_warning('rmw_cyclonedds_cpp') is None
 
 
 class Recorder:
@@ -653,7 +621,8 @@ class Recorder:
     ('true', None, True),               # the sim on Fast DDS
     ('true', 'rmw_fastrtps_cpp', True),
     ('True', 'rmw_fastrtps_cpp', True),
-    ('true', 'rmw_zenoh_cpp', False),   # the sim through start_ben_sim.bash
+    ('true', 'rmw_zenoh_cpp', True),
+    ('true', 'rmw_cyclonedds_cpp', False),   # the sim through start_ben_sim.bash
 ])
 def test_rmw_warning_only_for_the_sim(monkeypatch, is_simulator, rmw, warned):
     module = load('ben_core_launch.py')
