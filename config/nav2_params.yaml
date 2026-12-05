@@ -64,12 +64,16 @@ controller_server:
       plugin: "nav2_controller::SimpleGoalChecker"
       xy_goal_tolerance: 4.5
       yaw_goal_tolerance: 5.0
-      # Nav2 after Jazzy (Rolling): the XY check also fails while the
-      # remaining (transformed) plan is longer than this, default 1.0 m. The
-      # planner's approach paths have poses about 1.45 m apart, so the last
-      # segment never got below 1.0 m, the approach goal was never reached and
-      # the line was never started (ben_project11#36, mode B). Equal to
-      # xy_goal_tolerance, so the XY tolerance alone decides. Jazzy ignores it.
+      # Nav2 after Jazzy (Rolling): the goal is reached only when two checks
+      # pass. The XY check: the straight-line distance to the goal is within
+      # xy_goal_tolerance. The path-length check: the remaining (transformed)
+      # plan, measured along its curve, is no longer than this, default
+      # 1.0 m. The planner's approach paths have poses about 1.45 m apart, so
+      # the remaining plan never got below 1.0 m, the approach goal was never
+      # reached and the line was never started (ben_project11#36, mode B).
+      # Set equal to xy_goal_tolerance; a plan that curves can still be
+      # longer than 4.5 m while the boat is within 4.5 m in a straight line,
+      # and then the goal is not yet reached. Jazzy ignores it.
       path_length_tolerance: 4.5
 
     FollowPath:
