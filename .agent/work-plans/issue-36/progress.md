@@ -241,3 +241,29 @@ Stage 1 complete; owner picks fixes. Results: `.agent/work-plans/issue-36/result
 **After**: phase-failed
 **Phase**: implement
 **Decision**: retry
+
+## Implementation
+**Status**: partial
+**When**: 2026-12-05 07:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-36 at `2ebf440`
+
+Mode B fixed here; Stage 3 waits for s57_tools#70. This applies the owner's Stage 1 decisions (Checkpoints 3955c3d and b764e27).
+
+- **`7777499`, mode B.**
+  - `config/nav2_params.yaml` sets `general_goal_checker.path_length_tolerance: 4.5`.
+    - The value is above the 1.45 m last segment seen in Stage 1, and equal to `xy_goal_tolerance`, so the XY tolerance alone decides, as on Jazzy.
+    - It is the only Nav2 params file the sim uses, and the only goal checker.
+  - `test/test_launch_and_config.py::test_goal_checker_path_length_tolerance` checks that every goal checker sets it, between 1.45 m and its `xy_goal_tolerance`.
+  - test_launch_and_config: 80 tests, 0 failures.
+- **`1c9005b`, the Stage 3 driver** in `results/stage3/`.
+  - `send_line.py` counts `line_reached` only if the line was followed: the controller received the line's own path, or the line task finished without failing.
+  - Reaching the end without following it is recorded as `at_end_without_following_s`.
+  - `analyze.py` adds the follow columns and a mode column.
+- **`2ebf440`, verification** in `results/stage2/`: 5 runs, one after another, on domains 81-85, using a frozen copy of the driver.
+  - **Mode B: 0 of 5.** No "past the end" log and no 0-pose abort.
+  - **Passes: runs 24 and 25** (51 s and 55 s). The approach goal was reached and the line's path was sent.
+  - **Mode A: 3 of 5** (runs 21-23), counted separately. They wait for s57_tools#70.
+    - Run 21 is an A variant: every grid was received but the costmap was still not current, 3 `get_datasets` replies were lost, and the navigator ended without failing the line, so the boat drifted.
+- **NavigatorMutex** is recorded only.
+- **Cleanup.** Nothing is left running, and no domain is held. Each run's own router was started and stopped on 7447. Nothing was pushed.
