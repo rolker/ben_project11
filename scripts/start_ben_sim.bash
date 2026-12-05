@@ -145,8 +145,10 @@ if ! reuse_router; then
   router_log="$log_dir/rmw_zenohd_$(date +%Y-%m-%d-%H-%M-%S)_$$.log"
   # setsid: its own session and process group, so a Ctrl-C or a hangup of
   # this terminal does not reach it. The binary directly, not `ros2 run`,
-  # so the pid is the router's own.
-  setsid "$ZENOHD" > "$router_log" 2>&1 < /dev/null &
+  # so the pid is the router's own. A non-interactive bash starts `&` jobs
+  # with INT and QUIT ignored, and an ignored signal stays ignored across
+  # exec: `trap -` restores them, so the INT stop_router sends reaches it.
+  ( trap - INT QUIT; exec setsid "$ZENOHD" ) > "$router_log" 2>&1 < /dev/null &
   started=$!
   # setsid in a child that is not a group leader calls setsid() and execs:
   # the pid is the new process group's id. Set now, so that any exit from
@@ -175,7 +177,9 @@ if ! reuse_router; then
 fi
 
 # 5. The sim, in the background, with signals forwarded
-ros2 launch marine_simulation simulator_launch.py "$@" &
+# INT and QUIT restored as for the router: the launch's nodes inherit them,
+# so rclpy nodes get their KeyboardInterrupt on shutdown.
+( trap - INT QUIT; exec ros2 launch marine_simulation simulator_launch.py "$@" ) &
 launch_pid=$!
 forward() { kill "-$1" "$launch_pid" 2>/dev/null; }
 trap 'forward INT' INT

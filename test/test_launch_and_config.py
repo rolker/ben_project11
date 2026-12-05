@@ -448,7 +448,7 @@ STUB_ROS2 = """#!/bin/bash
 case "$1" in
   pkg) echo "$STUB_DIR/prefix" ;;
   launch)
-    grep SigIgn /proc/$$/status > "$STUB_DIR/launch_sigign"
+    grep SigIgn /proc/self/status > "$STUB_DIR/launch_sigign"
     exit "${STUB_LAUNCH_STATUS:-0}" ;;
 esac
 """
@@ -464,7 +464,7 @@ esac
 
 STUB_ROUTER = """#!/bin/bash
 echo $$ > "$STUB_DIR/router_pid"
-grep SigIgn /proc/$$/status > "$STUB_DIR/router_sigign"
+grep SigIgn /proc/self/status > "$STUB_DIR/router_sigign"
 [ -n "${STUB_ROUTER_LISTENS:-}" ] && echo $$ > "$STUB_DIR/listening"
 exec sleep 60
 """
@@ -553,6 +553,26 @@ def test_start_ben_sim_stops_its_router_on_a_signal_during_the_wait(tmp_path, si
     process.send_signal(signum)
     _, stderr = process.communicate(timeout=20)
     assert process.returncode != 0, stderr
+    assert_router_stopped(tmp_path)
+
+
+def ignored_signals(path):
+    # The SigIgn line of /proc/<pid>/status: a hex mask, bit n-1 for signal n.
+    # The stubs read grep's own (/proc/self), not their own: bash ignores
+    # QUIT in itself and restores it in what it execs, so a stub's $$ would
+    # show QUIT ignored whatever it was given; grep shows what it inherited,
+    # as ros2 launch and rmw_zenohd would.
+    mask = int(path.read_text().split()[1], 16)
+    return {signum for signum in (signal.SIGINT, signal.SIGQUIT)
+            if mask & (1 << (signum - 1))}
+
+
+def test_start_ben_sim_children_keep_int_and_quit(tmp_path):
+    process = start_ben_sim(stub_environment(tmp_path, STUB_ROUTER_LISTENS='1'))
+    stdout, stderr = process.communicate(timeout=30)
+    assert process.returncode == 0, stdout + stderr
+    assert ignored_signals(tmp_path / 'launch_sigign') == set()
+    assert ignored_signals(tmp_path / 'router_sigign') == set()
     assert_router_stopped(tmp_path)
 
 
