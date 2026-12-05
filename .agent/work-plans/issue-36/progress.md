@@ -544,3 +544,22 @@ Checked: `git diff ae2430c HEAD` touches only `scripts/start_ben_sim.bash` (head
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 18:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #38 at `9be815e`
+**Sources**: 2 (Local Review @ `d8f331b` (covers 9be815e via bookkeeping; approved, 0 findings), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: all-pass
+
+No GitHub reviews or conversation comments on the PR (no Copilot review was requested; that is the ordinary case). The one open finding of the previous Integrated Review (at `1ff0991`, the start_ben_sim.bash header wording) was fixed in c488882; checked against the code: `scripts/start_ben_sim.bash` lines 17-20 now read "130 for INT, or 143 when the TERM it is forwarded as ends the job first; 143 for TERM and HUP". The Local Review (Pre-Push) at `02688c5` that raised it is listed as stale by the sources helper and is closed by that fix. The Local Review at `d8f331b` approved with 0 must-fix and 0 suggestions; its "No issues found" line is not a finding. CI: the one check, build-and-test (jazzy), concluded success on 9be815e (run 47581355844, 3m11s). It builds on Jazzy only; the Rolling build and tests are the local ones (127 tests, 0 failures). The PR body has a `## Decision summary`.
+
+### Findings
+None.
+
+### False positives
+None.
