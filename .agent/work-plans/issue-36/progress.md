@@ -192,3 +192,35 @@ All four findings are resolved. The plan is ready for Stage 1, with the debug lo
 **Decided-by**: owner (Q1 "No, fixable here (Recommended)": a NavigatorMutex fix in TaskNavigator does not touch the deferred CAMP->mission_manager path and is a candidate at the Stage 1 checkpoint. Q2 "10 of 10 (Recommended)": Stage 3 acceptance is 10 of 10.) Plus host: Plan Review a47b158 ready; its one fix applies in implementation without re-review: controller_server runs with --log-level rmw_zenoh_cpp:=debug in every Stage 1 run.
 **After**: plan
 **Decision**: proceed
+
+## Implementation
+**Status**: partial
+**When**: 2026-12-05 06:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-36 at `314f79a`
+
+Stage 1 complete; owner picks fixes. Results: `.agent/work-plans/issue-36/results/stage1/` (`summary.md`, `runs.csv`, `probes.csv`, `excerpts/`, `evidence/`, and the drivers). No code changed in any repository.
+
+- **Runs.** 10 counted mission runs (1, 2, 6-13, domains 61-73, sequential). 0 of 10 drove the line as a line.
+  - **Mode A** (runs 2, 6, 7, 12, 13), confirmed: planner 307 "Costmap timed out waiting for update".
+  - **Mode B** (runs 8-11, plus run 1, which reached the end only by coasting), confirmed: follow_path 103 "0 poses".
+  - Runs 3-5 are invalid: I edited the driver during run 3, which left its sim up. I stopped it by its process group. From then on, every run used a frozen driver copy.
+  - Probe runs 14 and 15 (not counted) failed fast with planner_server unresponsive (mode D, unconfirmed).
+- **A: a chart grid is lost in delivery**, so the global costmap is never current.
+  - The lost grid is US2EC04M, the last one, published by a just-created transient_local publisher. Late joiners were also lost.
+  - In run 15, a plain rclpy subscriber, subscribed beforehand, missed the same sample that the local costmap got.
+  - This points at rmw_zenoh, not s57_layer.
+  - Candidates: an upstream rmw_zenoh issue draft; a workaround in rolker/s57_tools (create the publishers up front or republish; S57Layer re-subscribes after a timeout).
+- **B: the approach path's goal is never reached.**
+  - On Rolling, SimpleGoalChecker's `path_length_tolerance` (default 1.0 m) is shorter than the last plan segment (about 1.45 m).
+  - The line path is never sent, and the 0-pose abort follows when the plan leaves the window.
+  - Candidates: rolker/ben_project11 `nav2_params.yaml` `general_goal_checker.path_length_tolerance`, or rolker/unh_marine_navigation (CrabbingPathFollower).
+- **C (s57 client stuck "not ready"): not reproduced.**
+  - Not seen in the costmaps, and not seen in the rclpy probes beside the sim or standalone (3x Zenoh and 3x Fast DDS, 10 min each).
+  - `rmw_zenoh_cpp:=debug` yields no graph-cache lines in 0.14.2.
+  - Single lost `get_datasets` replies (pruned after 5 s) were seen, alongside A.
+- **NavigatorMutex: a false alarm on a same-navigator preempt.**
+  - Rolling runs onGoalReceived at admission, and it calls startNavigating(this) while `this` is already current.
+  - The trigger is mission_manager sending 3 goals within 3 ms per command; that is recorded only.
+  - Candidate fix in TaskNavigator (unh_marine_navigation): stopNavigating(this) in goalReceived when it is current.
+- **Cleanup.** Nothing left running, no domain held, 7447 free; no shared router was touched.
