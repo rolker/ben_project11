@@ -664,3 +664,96 @@ All 2f88430 findings are addressed and the two planner choices (HUP→TERM, `set
 **Decided-by**: host (orchestrator: Plan Review 1105143 ready; implement Stage 2, folding in its two Appendix D edits (leak cleanup by this run's process group, pkill only as fallback; count exit -6 before SIGINT separately and fail rows only on those) and its three suggestions (narrow grep to 'invalid .*keyexpr'; note or test tmux kill-session; note the other-user reuse case). The uma#457 container build may overlap the 20/20; the owner accepted a non-idle machine; record load per row as before)
 **After**: plan
 **Decision**: proceed
+
+## Implementation
+**Status**: partial
+**When**: 2026-12-04 19:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aeead7faa9d9544de, resume 2 of 3)
+**Scope**: Stage 2 of `.agent/work-plans/issue-35/plan.md` (e9a5a0c), with Plan Review 1105143's fixes and Checkpoint d3a4b61's edits folded in. Partial only because acceptance 2 (one mission by hand) did not reach the end of the line. Every other acceptance item passed. Results are in `.agent/work-plans/issue-35/results/stage2/`. Nothing is pushed.
+
+### Commits
+- `6cabced` **Start the ben sim on rmw_zenoh_cpp with its router.**
+  - `scripts/start_ben_sim.bash`, which does, in order:
+    1. checks that the packages resolve (exit 2);
+    2. exports `RMW_IMPLEMENTATION=rmw_zenoh_cpp` and unsets inherited `ZENOH_*` variables;
+    3. prints the domain and the line other shells source to join;
+    4. starts `rmw_zenohd` directly under `setsid` on 7447, taking its pid from the listener. It reuses a router already there after checking that the listener is `rmw_zenohd`, or exits 3. A start race is resolved by reuse;
+    5. runs the launch in the background, forwards INT/TERM and HUP-as-TERM, and `wait`s in a loop;
+    6. stops a router it started by process group (INT, then KILL after 5 s) from an EXIT trap.
+  - The header covers the SIGKILL leak, the shared-domain risk, tmux kill-session, the other-user reuse case and stdin.
+  - Also in this commit:
+    - `scripts/ben_sim_env.bash`, sourced: it sets the RMW, reports `ZENOH_*` variables, stops the daemon, and refuses to be run instead of sourced;
+    - `install(PROGRAMS ...)`;
+    - `<exec_depend>rmw_zenoh_cpp</exec_depend>`;
+    - tests: installed, `bash -n`, refuses when run, sets the RMW when sourced.
+- `3e9d5c7` **Warn when the sim runs on another RMW.** `ben_core_launch.py` adds `OpaqueFunction(function=warn_if_not_zenoh, condition=IfCondition(is_simulator))`, with the module-level `rmw_warning()`.
+  - Tests cover: an unset RMW, Fast DDS and Cyclone warn, and Zenoh does not. The description is visited through a `LaunchContext` for `is_simulator` `false`/`False` (never warns, whatever the RMW) and `true`/`True`.
+- `6eb1aa1` **README:** run the sim through the script; how CAMP, the CLI and rviz in other shells opt in (`ben_sim_env.bash`, same `ROS_DOMAIN_ID`); the opt-out; the boat is untouched.
+- `8ee6bd9` **Results.**
+
+**Tests:** `colcon test --packages-select ben_project11` on Rolling passed 72 tests, 0 failures, on the worktree overlay (`build.sh`/`test.sh`). The Jazzy CI job did not run, because nothing is pushed.
+
+### Acceptance 1: `zenoh_script` 20/20
+
+The harness is Appendix A plus Stage 1's fixes, plus Appendix D. It ran on the worktree overlay sourced after the full Rolling chain, not on an install in `rolling/platforms`: the package-worktree pattern, so the hosted layer was left alone. Before the series, `pgrep -a rmw_zenohd` was empty and 7447 was free.
+
+| config | runs | pass | fail | void | median s to active | router up | stalls | map_tide-absent fatal | estimator inactive | `invalid .*keyexpr` | exit -6 before SIGINT | exit -6 in teardown | rviz2 -6 | load1 max | CPU PSI10 max | IO PSI10 max |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| zenoh_script | 20 | **20** | 0 | 0 | 12.2 | 20/20 | 0 | 0 | 0 | 0 | 0 | 27 | 20 | 1.8-19.1 | 4.0-15.8 | 0.9-5.3 |
+
+- **Every row:** `domain_check` clean, no router leak, `rmw` read from the script's own line (`rmw_zenoh_cpp`). The guard's warning was absent in all 20 logs.
+- **Activation gaps:** max gap median 6.0 s, max 6.3 s, always `Activating controller_server` (waiting for `map_tide`, as in Stage 1).
+- **map_tide rule:** no `map_tide`-absent failure and no estimator left inactive, so nothing is listed apart.
+- **Teardown aborts:** the 27 -6 exits after the harness SIGINT were CAMP x6, joy_to_helm x11 and platform_send x10. They are reported and do not fail rows, per 1105143.
+- **rviz2:** it aborts in every run because it cannot create a window offscreen. It is counted in its own column and kept out of `sigabrt_run`, or every row would fail for a reason unrelated to skew.
+- **Sanity runs:** `zenoh_script` passed. `base` crashed on the Stage 1 stall (`follow_path`) and logged the guard's warning.
+
+### Acceptance 3 and plan item 5: signals and router lifetime (`results/stage2/signal_checks.txt`)
+- **Ctrl-C to the script's group, `kill -TERM <script>`, `kill -HUP <script>`:** each brought the launch down and stopped the router the script started (`router: stopping` printed). 7447 was free after 4.6, 4.6 and 5.6 s.
+  - 2 domain holders were still exiting at that moment and were gone seconds later. All 20 acceptance rows were clean at the harness's scan.
+- **Router started by hand first:** reused (`reusing rmw_zenohd pid … owned by roland`) and left running after the sim exited.
+- **`kill -9` of the script:** the router kept listening. The next run reused it and said so. `pkill -INT -x rmw_zenohd` stopped it.
+- **7447 held by `python3 -m http.server`:** exit 3, `port 7447 is held by python3 (pid …), not rmw_zenohd`.
+- **`tmux kill-session`:** the script's EXIT trap stopped its router (stop line printed). 7447 was free after 20.7 s, just over the plan's 20 s, and no domain holder remained 10 s later. The header documents the hangup behaviour.
+  - My first tmux attempt failed because the tmux server lacked the sourced chain. That was a fault of the check, which was rerun with the chain sourced in the pane.
+
+### Acceptance 2: the mission by hand (`results/stage2/mission_and_boat_checks.txt`). Not met.
+
+**What worked:** the sim started from a shell with only the Rolling chain and the overlay sourced, with 7447 free. I used private domain 57 rather than 0 because other agents share the host. The router started and Nav2 came up. A second shell that sourced `ben_sim_env.bash` listed 34 `/ben/` nodes and sent a 160 m two-waypoint line the way CAMP sends it (`replace_task mission_plan`, `piloting_mode` autonomous). mission_manager accepted it over Zenoh, both times.
+
+**What failed:** the boat did not reach the end of the line in either run.
+- **Run 1:** the local costmap's s57 `get_datasets` requests went unanswered for more than 5 s and 3 were pruned. From then on, the costmap's client reported `The get datasets service is not ready` about 5 times a second for the rest of the run. A new client got a reply from `/ben/s57/get_datasets` in 0.4 s at the same time, and s57_grids was alive and idle. `follow_path` aborted with 107 `Costmap timed out waiting for update`, after the boat had moved 13 m.
+  - This looks like a stale client-side graph view under rmw_zenoh. I am inferring that from behaviour; it is not proven.
+- **Run 2:** no dataset problem. The boat moved 225 m, but `IsPathValid` failed and `follow_path` aborted with 103 `Resulting plan has 0 poses`, leaving the boat 65 m from the end.
+- **Comparison, Fast DDS with composed Nav2** (Appendix C prefix, which passed bringup in Stage 1): the mission was never accepted in 240 s, with 4 costmap timeouts.
+- **Also seen in all runs** (deferred mission_manager command review, not fixed):
+  - `done_hover` goals;
+  - `NavigatorMutex: Major error! Navigation requested while another navigation task is in progress`.
+
+So mission completion fails on both RMWs, for different reasons. It is not shown to be caused by the switch to Zenoh, but run 1's stuck dataset client happened on Zenoh only.
+
+`invalid .*keyexpr` was found 0 times in all mission logs.
+
+### Acceptance 4: the real boat's path is unchanged
+- **Unit tests:** with `is_simulator` false, the `OpaqueFunction`'s condition skips it, so nothing is logged whatever the RMW.
+- **Real launch** of `ben_core_launch.py` for 20 s on Fast DDS (domain 58, `enable_bridge:=false`):
+  - `is_simulator:=false`: 21 processes, 0 warning lines;
+  - `is_simulator:=true`: 21 processes, 1 warning line.
+- The guard is the only change to `ben_core_launch.py`.
+
+### Harness for `zenoh_script` (`results/stage2/harness_vs_appendix_a.diff`)
+- **Appendix D as written,** plus:
+  - **Leak cleanup:** by the router's own process group, from the script's `started rmw_zenohd pid` line. `pkill -x` only as a fallback when there is no pid.
+  - **Exit -6 counts:** split at the harness SIGINT (`sigabrt_run` before, `sigabrt_teardown` after). Only `sigabrt_run` or `keyexpr_errors` above 0 fail a row.
+  - **The `keyexpr` grep:** narrowed to `invalid .*keyexpr`, case-insensitive, over `launch.log` and every file under the run's `ROS_LOG_DIR`, which includes the router's log.
+  - **The overlay:** sourced after the chain through `OVERLAY`.
+- **Rebuilt from the plan:** Stage 1's harness changes were re-applied from `results/harness_changes.diff`. Two hunks needed a manual fix: that diff's base was an already-edited copy.
+
+### For the owner
+1. **Mission by hand:** the line did not complete on Zenoh in 2 tries, nor on Fast DDS with composed Nav2. The run-1 symptom, the s57_layer `get_datasets` client stuck at not-ready after pruned requests while the server answered others, is worth its own issue: s57_tools (`s57_layer.cpp`), or rmw_zenoh. Filing is yours.
+2. **Teardown aborts on Zenoh:** CAMP, joy_to_helm and platform_send exit -6 on SIGINT. They are harmless to bringup but may matter for logs.
+3. **Still open from the plan:**
+   - map_tide cause (a), mru_transform, a separate issue;
+   - the crash guard, unh_marine_navigation#131;
+   - the Jazzy backport and the CI run.
