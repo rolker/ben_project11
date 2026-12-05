@@ -283,3 +283,43 @@ Next stage: run the ben sim on rmw_cyclonedds_cpp, which passed 30 of 30 bringup
 - First, 5 runs with the Stage 3 driver (1c9005b), using the param fix 7777499. Check whether every grid arrives, whether S57Layer becomes current, and whether the line is followed.
 - If all 5 pass, make Cyclone the sim's RMW in `start_ben_sim.bash` and `ben_sim_env.bash`. The router steps go, and the READMEs are updated. Then run the 10-of-10 Stage 3 acceptance.
 - If Cyclone fails differently, stop and report.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 17:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-36 at `19049b3`
+
+The sim now runs on Cyclone, and the 10-of-10 Stage 3 acceptance holds. This follows Checkpoint 00116c9. Results are in `.agent/work-plans/issue-36/results/stage4/` (`series/` and `acceptance/`, each with a `summary.md`).
+
+- **`ca29dfc`, the 5 Cyclone runs** (runs 31-35, domains 91-95).
+  - The driver is `results/stage4/mission_run_cyclone.bash`, a Cyclone copy of the Stage 3 driver. `send_line.py` and `analyze.py` are unchanged. It ran from a frozen copy.
+  - The sim was started with `ros2 launch` directly, with `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` and #35's `CYCLONEDDS_URI` (`ParticipantIndex none`). The merged scripts were not used.
+  - **5 of 5 followed the line.** Every local (6) and global (9) grid arrived in every run, and S57Layer became current.
+  - There were 0 lost or pruned `get_datasets` replies, no "not ready" client, and no bringup stall (up in 11-12 s). Each run had 4 NavigatorMutex lines, as in Stage 2's passes.
+  - Runs 33-35 each had one planner 307 at startup. The last global grid was still arriving 5 s after the mission was sent; the retry planned and the line was followed. That is a delay, not a loss. `analyze.py` labels those rows `A`.
+- **`2fe0048`, Cyclone as the sim's RMW.**
+  - `start_ben_sim.bash` exports Cyclone and the URI, naming an inherited URI it replaces. The router steps and the `ss` requirement are gone, and signal forwarding is unchanged.
+  - `ben_sim_env.bash` does the same for joining shells.
+  - `ben_core_launch.py` now warns for any RMW but Cyclone, zenoh included, citing #35 and #36.
+  - `package.xml` now has an exec_depend on `rmw_cyclonedds_cpp` instead of `rmw_zenoh_cpp`. The README and the CMake comment are updated.
+  - The router tests are replaced by stub tests:
+    - the launch gets the RMW and the URI;
+    - an inherited URI is named;
+    - a missing package exits 2;
+    - the launch's status is returned;
+    - signals are forwarded and INT and QUIT are kept;
+    - both scripts carry the same URI.
+  - test_launch_and_config: 84 tests, 0 failures.
+- **`19049b3`, the acceptance: 10 of 10** (runs 41-50, domains 71-80). The same frozen driver went through the changed scripts (`ros2 run ben_project11 start_ben_sim.bash`, `ben_sim_env.bash`).
+  - Every grid arrived, and every line was followed (2 received plans each). There was no RMW warning, no 0-pose abort, and no lost reply.
+  - Runs 44, 45, 47 and 50 had the same single startup 307, and each recovered.
+- **For the owner: the sim's traffic is on the LAN.**
+  - Cyclone joined 239.255.0.1 on `enp128s31f6`. That interface sent 130-473 MB per run, against 0.17 MB in 80 s idle.
+  - The grids leave the host, and LAN hosts on the same `ROS_DOMAIN_ID` see the sim. Under rmw_zenoh's localhost router they did not.
+  - Keeping it on loopback means forcing multicast on `lo` in the URI. That is untested here and would need a new acceptance.
+- **Not changed:** the startup 307. A longer planner costmap wait, or sending the mission later, would remove it. Neither is needed for a pass.
+- **Cleanup.**
+  - No sim process is left, no domain is held, no rmw_zenohd ran, and 7447 is free.
+  - Scratch run directories are in the session scratchpad and are removed at the end.
+  - Nothing was pushed.
