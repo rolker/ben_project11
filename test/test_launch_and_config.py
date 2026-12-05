@@ -48,8 +48,13 @@ What is checked:
   with no static peers whatever was inherited; signals are
   forwarded to the launch (HUP as TERM) and its status returned; a signal
   during the package checks ends the script (130, 143, 129) with no launch;
-  a signal held while the launch is being started is kept as TERM; the
-  launch inherits INT and QUIT not ignored;
+  a signal held while the launch is being started (the script's own
+  signal functions and launch block) is written to the marker file and
+  forwarded by the held-signal line, and the job exits on the marker (130,
+  143) without running launch; INT is forwarded as TERM while the job is
+  still the script's bash and as INT once it has exec'ed; the marker
+  directory is gone after every exit;
+  the launch inherits INT and QUIT not ignored;
 - the sim's CYCLONEDDS_URI parses, names lo with multicast as its one
   interface and sets ParticipantIndex none; ben_sim_env.bash stops the ros2
   daemon.
@@ -563,9 +568,13 @@ case "$1" in
   pkg)
     [ "$3" = "${STUB_MISSING:-}" ] && exit 1
     if [ -n "${STUB_PKG_WAITS:-}" ] && [ "$3" = rmw_cyclonedds_cpp ]; then
-      # Hold the first package check, so a signal arrives before the launch.
+      # Hold the first package check until the test has sent its signal, so
+      # the signal arrives before the launch.
       echo $$ > "$STUB_DIR/pkg_ready"
-      sleep 1
+      for _ in $(seq 200); do
+        [ -e "$STUB_DIR/pkg_go" ] && break
+        sleep 0.05
+      done
     fi
     echo "$STUB_DIR/prefix" ;;
   launch)
@@ -595,8 +604,10 @@ def write_stub(path, text):
 def stub_environment(tmp_path, **extra):
     bin_dir = tmp_path / 'bin'
     write_stub(bin_dir / 'ros2', STUB_ROS2)
+    # The script's private marker directory goes in TMPDIR: see temp_dirs_left.
+    (tmp_path / 'tmpdir').mkdir(exist_ok=True)
     environment = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-                       STUB_DIR=str(tmp_path))
+                       STUB_DIR=str(tmp_path), TMPDIR=str(tmp_path / 'tmpdir'))
     for name in ('CYCLONEDDS_URI', 'ROS_AUTOMATIC_DISCOVERY_RANGE', 'ROS_STATIC_PEERS'):
         environment.pop(name, None)
     environment.update(extra)
@@ -614,6 +625,11 @@ def start_ben_sim(environment):
         text=True, preexec_fn=defaults)
 
 
+def temp_dirs_left(tmp_path):
+    # What start_ben_sim.bash left of its marker directory: nothing, on every exit.
+    return sorted(p.name for p in (tmp_path / 'tmpdir').iterdir())
+
+
 def wait_for(path, timeout=10.0):
     deadline = time.monotonic() + timeout
     while not path.exists() or not path.read_text().strip():
@@ -629,6 +645,7 @@ def test_start_ben_sim_needs_its_packages(tmp_path, package):
     assert process.returncode == 2, stderr
     assert f'package {package} not found' in stderr
     assert not (tmp_path / 'launch_env').exists()
+    assert temp_dirs_left(tmp_path) == []
 
 
 @pytest.mark.parametrize('inherited', [None, '/stub/uri.xml'])
@@ -644,6 +661,7 @@ def test_start_ben_sim_runs_the_launch_on_cyclone(tmp_path, inherited):
                      'range=SUBNET', 'peers=unset']
     assert 'RMW_IMPLEMENTATION=rmw_cyclonedds_cpp (was rmw_fastrtps_cpp)' in stdout
     assert ('replacing inherited CYCLONEDDS_URI' in stderr) == bool(inherited)
+    assert temp_dirs_left(tmp_path) == []
 
 
 @pytest.mark.parametrize('discovery_range, peers, named_range, named_peers', DISCOVERY_CASES)
@@ -673,6 +691,7 @@ def test_start_ben_sim_forwards_signals_to_the_launch(tmp_path, signum, forwarde
     _, stderr = process.communicate(timeout=20)
     assert (tmp_path / 'launch_got').read_text().strip() == forwarded
     assert process.returncode == 7, stderr   # the launch's own status
+    assert temp_dirs_left(tmp_path) == []
 
 
 @pytest.mark.parametrize('signum, status', [
@@ -681,27 +700,93 @@ def test_start_ben_sim_ends_on_a_signal_before_the_launch(tmp_path, signum, stat
     process = start_ben_sim(stub_environment(tmp_path, STUB_PKG_WAITS='1'))
     wait_for(tmp_path / 'pkg_ready')
     process.send_signal(signum)
+    # bash takes the signal now and runs its trap once the package check
+    # returns, which the stub holds until this file exists.
+    (tmp_path / 'pkg_go').write_text('go\n')
     _, stderr = process.communicate(timeout=20)
     assert process.returncode == status, stderr
     assert not (tmp_path / 'launch_env').exists()
+    assert temp_dirs_left(tmp_path) == []
 
 
-def on_signal_while_launching(received):
-    # Runs the script's own on_signal as it is while the launch is being
-    # started (launching set, no pid yet), and prints what it holds.
+SIGNAL_FUNCTIONS = ['end', 'job_is_this_script', 'forward', 'on_signal']
+
+
+def script_functions():
+    # Shell code that defines the script's own signal functions, as it has them.
     script = PREFIX / 'lib' / PACKAGE / 'start_ben_sim.bash'
-    result = subprocess.run(
-        ['bash', '-c', f'eval "$(sed -n \'/^on_signal() {{/,/^}}/p\' "{script}")" && '
-                       f'launch_pid="" launching=1 pending="" && on_signal {received} 130 && '
-                       'echo "pending=$pending"'],
-        capture_output=True, text=True, check=True)
-    return result.stdout.strip()
+    return ''.join(f'eval "$(sed -n \'/^{name}() {{/,/^}}/p\' "{script}")"\n'
+                   for name in SIGNAL_FUNCTIONS)
 
 
-@pytest.mark.parametrize('received', ['INT', 'TERM'])
-def test_start_ben_sim_holds_a_signal_during_the_start_as_term(received):
-    # INT may still be ignored in the job before its `trap - INT QUIT`.
-    assert on_signal_while_launching(received) == 'pending=TERM'
+def test_start_ben_sim_forwards_int_as_term_until_the_job_execs(tmp_path):
+    # While the job is still the script's bash (a subshell, the same command
+    # line), INT goes as TERM; once it has exec'ed, INT goes as INT. kill only
+    # records here; both jobs are then killed.
+    program = (
+        script_functions()
+        + f'kill() {{ echo "$*" >> "{tmp_path}/kills"; }}\n'
+        '( while :; do sleep 0.1; done ) &\n'
+        'launch_pid=$! && subshell=$!\n'
+        'forward INT && forward TERM\n'
+        'sleep 30 &\n'
+        'launch_pid=$! && execed=$!\n'
+        'for _ in $(seq 200); do\n'
+        '  read -r -d "" arg0 < "/proc/$execed/cmdline" && [ "$arg0" = sleep ] && break\n'
+        '  sleep 0.05\n'
+        'done\n'
+        'forward INT\n'
+        'builtin kill -KILL "$subshell" "$execed"; wait\n'
+        'echo "$subshell $execed"\n')
+    result = subprocess.run(['bash', '-c', program], capture_output=True, text=True,
+                            timeout=30)
+    subshell, execed = result.stdout.split()
+    assert (tmp_path / 'kills').read_text().splitlines() == [
+        f'-TERM {subshell}', f'-TERM {subshell}', f'-INT {execed}']
+
+
+def launch_block_with_a_held_signal(tmp_path, received):
+    # Runs the script's own signal functions and its own launch block (from
+    # `launching=1` to the forward of a held signal) with a stub ros2, as if
+    # `received` arrived after `launching=1` and before the job's pid was
+    # known: on_signal holds it and writes the marker, the job reads the
+    # marker and exits without running launch, and the held-signal line
+    # forwards it. forward is wrapped to record what that line passes it.
+    script = PREFIX / 'lib' / PACKAGE / 'start_ben_sim.bash'
+    environment = stub_environment(tmp_path)
+    (tmp_path / 'signal_dir').mkdir()
+    program = (
+        script_functions()
+        + f'block="$(sed -n \'/^launching=1$/,/^\\[ -n "\\$pending" \\]/p\' "{script}")"\n'
+        'case "$block" in *\'&& forward "$pending"\'*) ;; *) exit 99 ;; esac\n'
+        f'signal_dir="{tmp_path}/signal_dir"\n'
+        'eval "real_$(declare -f forward)"\n'
+        f'forward() {{ echo "forward $* $launch_pid" >> "{tmp_path}/forwards"; real_forward "$@"; }}\n'
+        'launch_pid="" launching=1 pending=""\n'
+        f'on_signal {received} 130\n'
+        'eval "$block"\n'
+        'wait "$launch_pid"\n'
+        'echo "status=$? pid=$launch_pid pending=$pending"\n')
+    result = subprocess.run(['bash', '-c', program], capture_output=True, text=True,
+                            env=environment, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    return dict(f.split('=', 1) for f in result.stdout.split())
+
+
+# A held INT is forwarded as TERM to the job's bash, which can end it (143)
+# between its trap reset and its marker check.
+@pytest.mark.parametrize('received, statuses', [('INT', {'130', '143'}), ('TERM', {'143'})])
+def test_start_ben_sim_ends_the_job_on_a_signal_held_during_the_start(tmp_path, received,
+                                                                      statuses):
+    fields = launch_block_with_a_held_signal(tmp_path, received)
+    assert fields['pending'] == received
+    assert (tmp_path / 'signal_dir' / 'signal').read_text().strip() == received
+    # The held-signal line forwarded it to the job's pid...
+    assert (tmp_path / 'forwards').read_text().splitlines() == [
+        f'forward {received} {fields["pid"]}']
+    # ...and the job, having read the marker, never ran launch.
+    assert fields['status'] in statuses
+    assert not (tmp_path / 'launch_env').exists()
 
 
 def ignored_signals(path):

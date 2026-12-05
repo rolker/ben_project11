@@ -15,7 +15,8 @@
 #      background, forwards INT and TERM to it, and HUP as TERM (launch has
 #      no SIGHUP handler), and exits with its status. A signal that arrives
 #      before the launch starts ends the script (130, 143, 129); one that
-#      arrives while it is being started is forwarded as TERM.
+#      arrives while the job is being started ends the job before it runs
+#      launch (130 for INT, 143 for TERM and HUP), through a marker file.
 #
 # Why Cyclone: on Fast DDS Nav2 bringup stalls (ben_project11#35); on
 # rmw_zenoh 0.14.2's default config the chart grids (87 to 251 MB) are lost
@@ -85,34 +86,71 @@ BEN_SIM_CYCLONEDDS_URI='<CycloneDDS><Domain><General><Interfaces><NetworkInterfa
 say() { echo "$ME: $*"; }
 err() { echo "$ME: $*" >&2; }
 
-# Signals: before the launch starts, end the script; while it is being
-# started, hold the signal and forward it as TERM once its pid is known;
-# after, forward it. A held signal goes as TERM because the job may not yet
-# have run its `trap - INT QUIT` (below): INT would still be ignored there
-# and lost, TERM is not. Installed before the first command, so a signal
-# during the checks below ends the script with these statuses too, and no
-# signal finds the default disposition.
+# Signals: before the launch starts, end the script. Once the job is
+# being started, record the signal in a marker file, then forward it (or,
+# before the job's pid is known, hold it and forward it then). Until its exec,
+# the job is a bash that can lose a signal:
+# - before it has reset the traps it inherited from this script, bash takes
+#   a TERM with this script's handler and drops it at the reset, and INT is
+#   still ignored there (bash starts `&` jobs with INT and QUIT ignored);
+# - after `trap - INT`, bash catches INT itself and can drop it at the exec.
+# So the job checks the marker after the reset and exits (130 for INT, 143
+# for TERM) instead of running launch, and forward() sends INT as TERM while
+# the job is still this script's bash (TERM has its default disposition
+# there after the reset). A signal that reaches the job after the check is
+# forwarded after the marker was written too late for it: TERM finds the
+# default disposition or launch; INT, sent as TERM to the bash or as INT once
+# the job is launch, the same. The marker lives in a private directory that
+# end() removes on every exit; there is no EXIT trap, because with one bash
+# also catches TERM in the job (to run that trap) and drops it at the exec.
+# The traps are installed before the first command, so a signal during the
+# checks below ends the script with these statuses too, and no signal finds
+# the default disposition.
 launch_pid=""
 launching=""
 pending=""
-on_signal() {   # $1: the signal to forward; $2: the exit status before the launch
+signal_dir=""
+end() {   # $1: the exit status
+  [ -n "$signal_dir" ] && rm -rf "$signal_dir"
+  exit "$1"
+}
+job_is_this_script() {   # true while the job has not yet exec'ed launch
+  local mine job
+  mapfile -d '' -t mine 2>/dev/null < "/proc/$$/cmdline" || return 1
+  mapfile -d '' -t job 2>/dev/null < "/proc/$launch_pid/cmdline" || return 1
+  [ "${#job[@]}" -gt 0 ] && [ "${mine[*]}" = "${job[*]}" ]
+}
+forward() {   # $1: INT or TERM
+  local sig=$1
+  if [ "$sig" = INT ] && job_is_this_script; then
+    sig=TERM
+  fi
+  kill "-$sig" "$launch_pid" 2>/dev/null
+}
+on_signal() {   # $1: the signal to forward (INT or TERM); $2: the exit status before the launch
+  if [ -z "$launching" ]; then
+    end "$2"
+  fi
+  echo "$1" > "$signal_dir/signal"
   if [ -n "$launch_pid" ]; then
-    kill "-$1" "$launch_pid" 2>/dev/null
-  elif [ -n "$launching" ]; then
-    pending=TERM
+    forward "$1"
   else
-    exit "$2"
+    pending=$1
   fi
 }
 trap 'on_signal INT 130' INT
 trap 'on_signal TERM 143' TERM
 trap 'on_signal TERM 129' HUP
+signal_dir=$(mktemp -d "${TMPDIR:-/tmp}/start_ben_sim.XXXXXX") || {
+  err "cannot create a temporary directory"
+  exit 2
+}
 
 # 1. Required packages
 for package in "$RMW" marine_simulation; do
   if ! ros2 pkg prefix "$package" >/dev/null 2>&1; then
     err "package $package not found: source the Rolling chain (and install ros-\$ROS_DISTRO-rmw-cyclonedds-cpp)"
-    exit 2
+    end 2
   fi
 done
 
@@ -147,11 +185,23 @@ say "other shells join with: source \"$(ros2 pkg prefix ben_project11)/lib/ben_p
 # A non-interactive bash starts `&` jobs with INT and QUIT ignored, and an
 # ignored signal stays ignored across exec: `trap -` restores them, so the
 # launch's nodes inherit them and rclpy nodes get their KeyboardInterrupt on
-# shutdown.
+# shutdown. TERM and HUP are reset with them, so the job holds none of this
+# script's traps when it reads the marker. A signal recorded there before
+# the read ends the job; the last line forwards a signal held while the job
+# was being started (see on_signal).
 launching=1
-( trap - INT QUIT; exec ros2 launch marine_simulation simulator_launch.py "$@" ) &
+(
+  trap - INT QUIT TERM HUP
+  signal_seen=""
+  read -r signal_seen 2>/dev/null < "$signal_dir/signal"
+  case "$signal_seen" in
+    INT) exit 130 ;;
+    TERM) exit 143 ;;
+  esac
+  exec ros2 launch marine_simulation simulator_launch.py "$@"
+) &
 launch_pid=$!
-[ -n "$pending" ] && kill "-$pending" "$launch_pid" 2>/dev/null
+[ -n "$pending" ] && forward "$pending"
 
 status=0
 while :; do
@@ -169,4 +219,4 @@ while :; do
   fi
   break
 done
-exit "$status"
+end "$status"
