@@ -16,7 +16,8 @@
 #      no SIGHUP handler), and exits with its status. A signal that arrives
 #      before the launch starts ends the script (130, 143, 129); one that
 #      arrives while the job is being started ends the job before it runs
-#      launch (130 for INT, 143 for TERM and HUP), through a marker file.
+#      launch, through a marker file: 130 for INT, or 143 when the TERM
+#      it is forwarded as ends the job first; 143 for TERM and HUP.
 #
 # Why Cyclone: on Fast DDS Nav2 bringup stalls (ben_project11#35); on
 # rmw_zenoh 0.14.2's default config the chart grids (87 to 251 MB) are lost

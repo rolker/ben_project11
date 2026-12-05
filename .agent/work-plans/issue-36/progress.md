@@ -502,7 +502,7 @@ All 5 round-2 items are addressed as the Implementation entry 02688c5 says.
 No GitHub reviews or conversation comments on the PR (no Copilot review was requested; that is the ordinary case). CI: the one check, build-and-test (jazzy), concluded success on 1ff0991 (run 47580846594). It builds on Jazzy only; the Rolling build and tests are the local ones (127 tests, 0 failures, at 02688c5). The owner's decisions (Cyclone for the sim, Mode B path_length_tolerance here, s57_tools#70 stopped, Cyclone traffic on loopback only) are checkpoints in this file and are not reopened.
 
 ### Findings
-- [ ] (suggestion, Local Review (Pre-Push) @ 02688c5) The header says a signal during the job's start ends it with 130 for INT, but INT is forwarded as TERM while the job is still bash, so it can end with 143 (19 of 300 in the round-3 race check; the held-signal test already accepts {130, 143}). Confirmed against the code: lines 17-19 still read "(130 for INT, 143 for TERM and HUP)". Reword to "130 for INT, or 143 when the forwarded TERM ends the job first". Wording only, not must-fix. — `scripts/start_ben_sim.bash`
+- [x] (suggestion, Local Review (Pre-Push) @ 02688c5) The header says a signal during the job's start ends it with 130 for INT, but INT is forwarded as TERM while the job is still bash, so it can end with 143 (19 of 300 in the round-3 race check; the held-signal test already accepts {130, 143}). Confirmed against the code: lines 17-19 still read "(130 for INT, 143 for TERM and HUP)". Reword to "130 for INT, or 143 when the forwarded TERM ends the job first". Wording only, not must-fix. — `scripts/start_ben_sim.bash`
 
 ### False positives
 None.
