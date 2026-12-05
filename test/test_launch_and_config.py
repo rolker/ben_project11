@@ -36,10 +36,14 @@ What is checked:
   to lib/ben_project11, parse (bash -n), and ben_sim_env.bash refuses to
   run unsourced and, sourced, sets the RMW and replaces an inherited
   CYCLONEDDS_URI with the sim's (loopback only, ParticipantIndex none),
-  naming it; both scripts carry the same CYCLONEDDS_URI;
+  naming it; both scripts carry the same CYCLONEDDS_URI; both scripts set
+  ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET and unset ROS_STATIC_PEERS, naming
+  an inherited OFF, LOCALHOST or peer list, and not an unset, empty or
+  SUBNET one;
 - start_ben_sim.bash against a stub ros2: a missing package exits 2 before
-  any launch; the launch gets RMW_IMPLEMENTATION=rmw_cyclonedds_cpp and the
-  sim's CYCLONEDDS_URI, an inherited one replaced and named; signals are
+  any launch; the launch gets RMW_IMPLEMENTATION=rmw_cyclonedds_cpp, the
+  sim's CYCLONEDDS_URI, an inherited one replaced and named, and SUBNET
+  with no static peers whatever was inherited; signals are
   forwarded to the launch (HUP as TERM) and its status returned; the launch
   inherits INT and QUIT not ignored.
 
@@ -476,6 +480,55 @@ def test_ben_sim_env_sets_the_rmw_when_sourced(tmp_path):
     assert 'replacing inherited CYCLONEDDS_URI=/stub/uri.xml' in result.stderr
 
 
+# Inherited discovery settings: rmw_cyclonedds_cpp applies them before
+# CYCLONEDDS_URI, and OFF or LOCALHOST break discovery with the sim's URI
+# (ben_project11#36). Each script sets SUBNET and drops static peers, naming
+# what it replaces. (range, peers, named range, named peers)
+DISCOVERY_CASES = [
+    (None, None, False, False),
+    ('', '', False, False),
+    ('SUBNET', None, False, False),
+    ('OFF', None, True, False),
+    ('LOCALHOST', '192.0.2.1;192.0.2.2', True, True),
+    (None, '192.0.2.1', False, True),
+]
+
+
+def discovery_environment(environment, discovery_range, peers):
+    environment = dict(environment)
+    for name, value in (('ROS_AUTOMATIC_DISCOVERY_RANGE', discovery_range),
+                        ('ROS_STATIC_PEERS', peers)):
+        environment.pop(name, None)
+        if value is not None:
+            environment[name] = value
+    return environment
+
+
+def assert_discovery_named(stderr, discovery_range, peers, named_range, named_peers):
+    assert (f'replacing inherited ROS_AUTOMATIC_DISCOVERY_RANGE={discovery_range}'
+            in stderr) == named_range, stderr
+    assert (f'unsetting inherited ROS_STATIC_PEERS={peers}' in stderr) == named_peers, stderr
+
+
+@pytest.mark.parametrize('discovery_range, peers, named_range, named_peers', DISCOVERY_CASES)
+def test_ben_sim_env_sets_the_discovery_range(tmp_path, discovery_range, peers,
+                                              named_range, named_peers):
+    path = PREFIX / 'lib' / PACKAGE / 'ben_sim_env.bash'
+    stub = tmp_path / 'ros2'
+    stub.write_text('#!/bin/sh\nexit 0\n')
+    stub.chmod(0o755)
+    environment = discovery_environment(
+        dict(os.environ, PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}"),
+        discovery_range, peers)
+    result = subprocess.run(
+        ['bash', '-c', f'source "{path}" && echo "range=$ROS_AUTOMATIC_DISCOVERY_RANGE" && '
+                       'echo "peers=${ROS_STATIC_PEERS-unset}"'],
+        capture_output=True, text=True, env=environment, check=True)
+    assert 'range=SUBNET' in result.stdout
+    assert 'peers=unset' in result.stdout
+    assert_discovery_named(result.stderr, discovery_range, peers, named_range, named_peers)
+
+
 # start_ben_sim.bash against a stub ros2 on PATH (ben_project11#35, #36): no
 # ROS process starts. The stub launch records its environment and its
 # ignored signals.
@@ -489,6 +542,8 @@ case "$1" in
     grep SigIgn /proc/self/status > "$STUB_DIR/launch_sigign"
     echo "rmw=$RMW_IMPLEMENTATION" > "$STUB_DIR/launch_env"
     echo "uri=$CYCLONEDDS_URI" >> "$STUB_DIR/launch_env"
+    echo "range=${ROS_AUTOMATIC_DISCOVERY_RANGE-unset}" >> "$STUB_DIR/launch_env"
+    echo "peers=${ROS_STATIC_PEERS-unset}" >> "$STUB_DIR/launch_env"
     if [ -n "${STUB_LAUNCH_WAITS:-}" ]; then
       # Record the first signal and exit 7, as launch exits on its own.
       trap 'echo INT > "$STUB_DIR/launch_got"; exit 7' INT
@@ -512,7 +567,8 @@ def stub_environment(tmp_path, **extra):
     write_stub(bin_dir / 'ros2', STUB_ROS2)
     environment = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
                        STUB_DIR=str(tmp_path))
-    environment.pop('CYCLONEDDS_URI', None)
+    for name in ('CYCLONEDDS_URI', 'ROS_AUTOMATIC_DISCOVERY_RANGE', 'ROS_STATIC_PEERS'):
+        environment.pop(name, None)
     environment.update(extra)
     return environment
 
@@ -554,9 +610,22 @@ def test_start_ben_sim_runs_the_launch_on_cyclone(tmp_path, inherited):
     stdout, stderr = process.communicate(timeout=30)
     assert process.returncode == 0, stdout + stderr
     lines = (tmp_path / 'launch_env').read_text().splitlines()
-    assert lines == ['rmw=rmw_cyclonedds_cpp', f'uri={SIM_URI}']
+    assert lines == ['rmw=rmw_cyclonedds_cpp', f'uri={SIM_URI}',
+                     'range=SUBNET', 'peers=unset']
     assert 'RMW_IMPLEMENTATION=rmw_cyclonedds_cpp (was rmw_fastrtps_cpp)' in stdout
     assert ('replacing inherited CYCLONEDDS_URI' in stderr) == bool(inherited)
+
+
+@pytest.mark.parametrize('discovery_range, peers, named_range, named_peers', DISCOVERY_CASES)
+def test_start_ben_sim_sets_the_discovery_range(tmp_path, discovery_range, peers,
+                                                named_range, named_peers):
+    environment = discovery_environment(stub_environment(tmp_path), discovery_range, peers)
+    process = start_ben_sim(environment)
+    stdout, stderr = process.communicate(timeout=30)
+    assert process.returncode == 0, stdout + stderr
+    lines = (tmp_path / 'launch_env').read_text().splitlines()
+    assert lines[2:] == ['range=SUBNET', 'peers=unset']
+    assert_discovery_named(stderr, discovery_range, peers, named_range, named_peers)
 
 
 def test_start_ben_sim_returns_the_launch_status(tmp_path):

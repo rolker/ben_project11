@@ -6,9 +6,10 @@
 # Run it from a shell with the Rolling chain sourced. It:
 #   1. checks that rmw_cyclonedds_cpp and marine_simulation are installed
 #      (exit 2);
-#   2. exports RMW_IMPLEMENTATION=rmw_cyclonedds_cpp and
-#      CYCLONEDDS_URI=$BEN_SIM_CYCLONEDDS_URI (below), replacing an inherited
-#      CYCLONEDDS_URI and naming it;
+#   2. exports RMW_IMPLEMENTATION=rmw_cyclonedds_cpp,
+#      CYCLONEDDS_URI=$BEN_SIM_CYCLONEDDS_URI (below) and
+#      ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET, and unsets ROS_STATIC_PEERS,
+#      naming each inherited value it replaces or drops;
 #   3. prints the domain and the line other shells source to join;
 #   4. runs `ros2 launch marine_simulation simulator_launch.py "$@"` in the
 #      background, forwards INT and TERM to it, and HUP as TERM (launch has
@@ -34,6 +35,15 @@
 #   joining CAMP or ros2 CLI passes the cap ("Failed to find a free
 #   participant index"). none lifts it (rmw_cyclonedds#458).
 # Two sims on one ROS_DOMAIN_ID on this machine see each other.
+#
+# Discovery range: rmw_cyclonedds_cpp turns ROS_AUTOMATIC_DISCOVERY_RANGE and
+# ROS_STATIC_PEERS into configuration it applies before CYCLONEDDS_URI. An
+# inherited OFF gives every process its own discovery tag, so no node finds
+# another; LOCALHOST turns multicast off, and with ParticipantIndex none
+# unicast discovery finds nothing; static peers add unicast peers. So the
+# script sets SUBNET, which the acceptance ran with (the default when unset),
+# and drops static peers. SUBNET does not reach the LAN here: the URI
+# limits Cyclone to lo.
 #
 # Running `ros2 launch marine_simulation simulator_launch.py` directly is the
 # opt-out: whatever RMW the shell has (Fast DDS by default, where Nav2
@@ -90,6 +100,16 @@ if [ -n "${CYCLONEDDS_URI+x}" ] && [ "$CYCLONEDDS_URI" != "$BEN_SIM_CYCLONEDDS_U
   err "replacing inherited CYCLONEDDS_URI=$CYCLONEDDS_URI"
 fi
 export CYCLONEDDS_URI=$BEN_SIM_CYCLONEDDS_URI
+# Discovery range and static peers (see the header). Keep in step with
+# ben_sim_env.bash.
+if [ -n "${ROS_AUTOMATIC_DISCOVERY_RANGE:-}" ] && [ "$ROS_AUTOMATIC_DISCOVERY_RANGE" != SUBNET ]; then
+  err "replacing inherited ROS_AUTOMATIC_DISCOVERY_RANGE=$ROS_AUTOMATIC_DISCOVERY_RANGE"
+fi
+export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+if [ -n "${ROS_STATIC_PEERS:-}" ]; then
+  err "unsetting inherited ROS_STATIC_PEERS=$ROS_STATIC_PEERS"
+fi
+unset ROS_STATIC_PEERS
 
 # 3. Domain, and how other shells join
 say "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0 (unset)}"

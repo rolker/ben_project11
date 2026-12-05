@@ -18,7 +18,12 @@ things:
 - `<NetworkInterface name="lo" multicast="true"/>` keeps Cyclone on loopback.
   Linux delivers multicast on `lo`, but Cyclone uses it there only when told to.
 - `<ParticipantIndex>none</ParticipantIndex>` lifts Cyclone's default cap of 32
-  participants per host. The sim alone starts 32 processes. The script then runs
+  participants per host. The sim alone starts 32 processes.
+The script also sets `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET` and unsets
+`ROS_STATIC_PEERS`, naming an inherited value it replaces: `rmw_cyclonedds_cpp`
+applies them before the URI, and an inherited `OFF` or `LOCALHOST` breaks
+discovery with it. `SUBNET` stays on loopback here, as the URI allows only `lo`.
+The script then runs
 `ros2 launch marine_simulation simulator_launch.py` with the arguments given.
 Ctrl-C stops the sim. The script's header lists the known limits:
 - `tmux kill-session` skips launch's orderly shutdown;
@@ -50,7 +55,8 @@ ros2 node list    # shows the /ben/... nodes
 
 The script exports `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` and the sim's
 `CYCLONEDDS_URI`, so the shell's processes use loopback too and are not
-refused past the participant cap. It names an inherited `CYCLONEDDS_URI` it replaces, and it
+refused past the participant cap. It sets the discovery range and static peers
+as the start script does. It names each inherited value it replaces, and it
 stops a `ros2` daemon that may have been started under another RMW. A shell
 left on Fast DDS sees nothing of the sim. Nothing goes in `~/.bashrc`: each
 shell opts in.

@@ -12,6 +12,10 @@
 #     to this machine; ParticipantIndex none, so this shell's processes are
 #     not refused past Cyclone's 32-participant cap), replacing an inherited
 #     one and naming it, as start_ben_sim.bash does;
+#   - exports ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET and unsets
+#     ROS_STATIC_PEERS, naming each inherited value it replaces or drops, as
+#     start_ben_sim.bash does (its header says why: rmw_cyclonedds_cpp applies
+#     them before the URI, and OFF or LOCALHOST break discovery with it);
 #   - stops the ros2 daemon, so a daemon started under another RMW does not
 #     answer `ros2 node list` and friends.
 # Nothing is added to ~/.bashrc: each shell opts in.
@@ -30,5 +34,14 @@ if [ -n "${CYCLONEDDS_URI+x}" ] && [ "$CYCLONEDDS_URI" != "$__ben_sim_uri" ]; th
 fi
 export CYCLONEDDS_URI=$__ben_sim_uri
 unset __ben_sim_uri
+# Keep in step with start_ben_sim.bash.
+if [ -n "${ROS_AUTOMATIC_DISCOVERY_RANGE:-}" ] && [ "$ROS_AUTOMATIC_DISCOVERY_RANGE" != SUBNET ]; then
+  echo "ben_sim_env: replacing inherited ROS_AUTOMATIC_DISCOVERY_RANGE=$ROS_AUTOMATIC_DISCOVERY_RANGE" >&2
+fi
+export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+if [ -n "${ROS_STATIC_PEERS:-}" ]; then
+  echo "ben_sim_env: unsetting inherited ROS_STATIC_PEERS=$ROS_STATIC_PEERS" >&2
+fi
+unset ROS_STATIC_PEERS
 ros2 daemon stop >/dev/null 2>&1 || true
 echo "ben_sim_env: RMW_IMPLEMENTATION=rmw_cyclonedds_cpp, ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0 (unset)}"
