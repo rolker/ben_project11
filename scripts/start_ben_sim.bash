@@ -85,6 +85,29 @@ BEN_SIM_CYCLONEDDS_URI='<CycloneDDS><Domain><General><Interfaces><NetworkInterfa
 say() { echo "$ME: $*"; }
 err() { echo "$ME: $*" >&2; }
 
+# Signals: before the launch starts, end the script; while it is being
+# started, hold the signal and forward it as TERM once its pid is known;
+# after, forward it. A held signal goes as TERM because the job may not yet
+# have run its `trap - INT QUIT` (below): INT would still be ignored there
+# and lost, TERM is not. Installed before the first command, so a signal
+# during the checks below ends the script with these statuses too, and no
+# signal finds the default disposition.
+launch_pid=""
+launching=""
+pending=""
+on_signal() {   # $1: the signal to forward; $2: the exit status before the launch
+  if [ -n "$launch_pid" ]; then
+    kill "-$1" "$launch_pid" 2>/dev/null
+  elif [ -n "$launching" ]; then
+    pending=TERM
+  else
+    exit "$2"
+  fi
+}
+trap 'on_signal INT 130' INT
+trap 'on_signal TERM 143' TERM
+trap 'on_signal TERM 129' HUP
+
 # 1. Required packages
 for package in "$RMW" marine_simulation; do
   if ! ros2 pkg prefix "$package" >/dev/null 2>&1; then
@@ -119,28 +142,6 @@ unset ROS_STATIC_PEERS
 # 3. Domain, and how other shells join
 say "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0 (unset)}"
 say "other shells join with: source \"$(ros2 pkg prefix ben_project11)/lib/ben_project11/ben_sim_env.bash\""
-
-# Signals: before the launch starts, end the script; while it is being
-# started, hold the signal and forward it as TERM once its pid is known;
-# after, forward it. A held signal goes as TERM because the job may not yet
-# have run its `trap - INT QUIT` (below): INT would still be ignored there
-# and lost, TERM is not. Installed before the child starts, so no signal
-# finds the default disposition.
-launch_pid=""
-launching=""
-pending=""
-on_signal() {   # $1: the signal to forward; $2: the exit status before the launch
-  if [ -n "$launch_pid" ]; then
-    kill "-$1" "$launch_pid" 2>/dev/null
-  elif [ -n "$launching" ]; then
-    pending=TERM
-  else
-    exit "$2"
-  fi
-}
-trap 'on_signal INT 130' INT
-trap 'on_signal TERM 143' TERM
-trap 'on_signal TERM 129' HUP
 
 # 4. The sim, in the background, with signals forwarded (see on_signal).
 # A non-interactive bash starts `&` jobs with INT and QUIT ignored, and an

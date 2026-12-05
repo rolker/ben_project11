@@ -46,8 +46,13 @@ What is checked:
   any launch; the launch gets RMW_IMPLEMENTATION=rmw_cyclonedds_cpp, the
   sim's CYCLONEDDS_URI, an inherited one replaced and named, and SUBNET
   with no static peers whatever was inherited; signals are
-  forwarded to the launch (HUP as TERM) and its status returned; the launch
-  inherits INT and QUIT not ignored.
+  forwarded to the launch (HUP as TERM) and its status returned; a signal
+  during the package checks ends the script (130, 143, 129) with no launch;
+  a signal held while the launch is being started is kept as TERM; the
+  launch inherits INT and QUIT not ignored;
+- the sim's CYCLONEDDS_URI parses, names lo with multicast as its one
+  interface and sets ParticipantIndex none; ben_sim_env.bash stops the ros2
+  daemon.
 
 The ROS 1 launch files (launch/*.launch) are not checked: they are XML for
 ROS 1, outside the launch/*.py set by their extension, and cannot run on
@@ -465,6 +470,24 @@ def test_both_scripts_carry_the_same_cyclonedds_uri():
         assert SIM_URI in text, name
 
 
+def test_sim_uri_keeps_cyclone_on_loopback_without_a_participant_cap():
+    domain = ET.fromstring(SIM_URI).find('Domain')
+    [interface] = domain.findall('General/Interfaces/NetworkInterface')
+    assert interface.attrib == {'name': 'lo', 'multicast': 'true'}
+    assert domain.find('Discovery/ParticipantIndex').text == 'none'
+
+
+def test_ben_sim_env_stops_the_ros2_daemon(tmp_path):
+    path = PREFIX / 'lib' / PACKAGE / 'ben_sim_env.bash'
+    stub = tmp_path / 'ros2'
+    stub.write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/calls"\n')
+    stub.chmod(0o755)
+    environment = dict(os.environ, PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    subprocess.run(['bash', '-c', f'source "{path}"'], capture_output=True, text=True,
+                   env=environment, check=True)
+    assert (tmp_path / 'calls').read_text().splitlines() == ['daemon stop']
+
+
 def test_ben_sim_env_sets_the_rmw_when_sourced(tmp_path):
     path = PREFIX / 'lib' / PACKAGE / 'ben_sim_env.bash'
     # A stub ros2 first on PATH: the daemon stop must not reach a real daemon.
@@ -539,6 +562,11 @@ STUB_ROS2 = """#!/bin/bash
 case "$1" in
   pkg)
     [ "$3" = "${STUB_MISSING:-}" ] && exit 1
+    if [ -n "${STUB_PKG_WAITS:-}" ] && [ "$3" = rmw_cyclonedds_cpp ]; then
+      # Hold the first package check, so a signal arrives before the launch.
+      echo $$ > "$STUB_DIR/pkg_ready"
+      sleep 1
+    fi
     echo "$STUB_DIR/prefix" ;;
   launch)
     grep SigIgn /proc/self/status > "$STUB_DIR/launch_sigign"
@@ -645,6 +673,35 @@ def test_start_ben_sim_forwards_signals_to_the_launch(tmp_path, signum, forwarde
     _, stderr = process.communicate(timeout=20)
     assert (tmp_path / 'launch_got').read_text().strip() == forwarded
     assert process.returncode == 7, stderr   # the launch's own status
+
+
+@pytest.mark.parametrize('signum, status', [
+    (signal.SIGINT, 130), (signal.SIGTERM, 143), (signal.SIGHUP, 129)])
+def test_start_ben_sim_ends_on_a_signal_before_the_launch(tmp_path, signum, status):
+    process = start_ben_sim(stub_environment(tmp_path, STUB_PKG_WAITS='1'))
+    wait_for(tmp_path / 'pkg_ready')
+    process.send_signal(signum)
+    _, stderr = process.communicate(timeout=20)
+    assert process.returncode == status, stderr
+    assert not (tmp_path / 'launch_env').exists()
+
+
+def on_signal_while_launching(received):
+    # Runs the script's own on_signal as it is while the launch is being
+    # started (launching set, no pid yet), and prints what it holds.
+    script = PREFIX / 'lib' / PACKAGE / 'start_ben_sim.bash'
+    result = subprocess.run(
+        ['bash', '-c', f'eval "$(sed -n \'/^on_signal() {{/,/^}}/p\' "{script}")" && '
+                       f'launch_pid="" launching=1 pending="" && on_signal {received} 130 && '
+                       'echo "pending=$pending"'],
+        capture_output=True, text=True, check=True)
+    return result.stdout.strip()
+
+
+@pytest.mark.parametrize('received', ['INT', 'TERM'])
+def test_start_ben_sim_holds_a_signal_during_the_start_as_term(received):
+    # INT may still be ignored in the job before its `trap - INT QUIT`.
+    assert on_signal_while_launching(received) == 'pending=TERM'
 
 
 def ignored_signals(path):
