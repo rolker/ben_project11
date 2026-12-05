@@ -33,7 +33,13 @@ What is checked:
   nothing;
 - the sim's scripts (start_ben_sim.bash, ben_sim_env.bash) are installed
   to lib/ben_project11, parse (bash -n), and ben_sim_env.bash refuses to
-  run unsourced.
+  run unsourced and, sourced, sets the RMW and unsets inherited Zenoh
+  config overrides;
+- start_ben_sim.bash against stub ros2, ss and router children: a missing
+  ss exits 2 before any router starts; a router it started is stopped
+  after the 10 s readiness timeout and on INT, TERM or HUP during the
+  wait; signals are forwarded to the launch (HUP as TERM) and its status
+  returned; the launch and the router inherit INT and QUIT not ignored.
 
 The ROS 1 launch files (launch/*.launch) are not checked: they are XML for
 ROS 1, outside the launch/*.py set by their extension, and cannot run on
@@ -431,12 +437,18 @@ def test_ben_sim_env_sets_the_rmw_when_sourced(tmp_path):
     stub = tmp_path / 'ros2'
     stub.write_text('#!/bin/sh\nexit 0\n')
     stub.chmod(0o755)
+    zenoh = ['ZENOH_CONFIG_OVERRIDE', 'ZENOH_SESSION_CONFIG_URI', 'ZENOH_ROUTER_CONFIG_URI']
     environment = dict(os.environ, PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-                       RMW_IMPLEMENTATION='rmw_fastrtps_cpp')
+                       RMW_IMPLEMENTATION='rmw_fastrtps_cpp',
+                       **{name: f'/stub/{name}' for name in zenoh})
+    report = ' '.join(f'{name}=${{{name}-unset}}' for name in zenoh)
     result = subprocess.run(
-        ['bash', '-c', f'source "{path}" && echo "rmw=$RMW_IMPLEMENTATION"'],
+        ['bash', '-c', f'source "{path}" && echo "rmw=$RMW_IMPLEMENTATION {report}"'],
         capture_output=True, text=True, env=environment, check=True)
     assert 'rmw=rmw_zenoh_cpp' in result.stdout
+    for name in zenoh:
+        assert f'{name}=unset' in result.stdout
+        assert f'unsetting inherited {name}=/stub/{name}' in result.stderr
 
 
 # start_ben_sim.bash against stub children (ben_project11#35). Stubs on PATH

@@ -35,9 +35,11 @@ source "$(ros2 pkg prefix ben_project11)/lib/ben_project11/ben_sim_env.bash"
 ros2 node list    # shows the /ben/... nodes
 ```
 
-The script exports `RMW_IMPLEMENTATION=rmw_zenoh_cpp` and stops a `ros2`
-daemon that may have been started under another RMW. The default Zenoh
-session config connects to the router at `tcp/localhost:7447`. A shell left on
+The script exports `RMW_IMPLEMENTATION=rmw_zenoh_cpp`, unsets any inherited
+`ZENOH_CONFIG_OVERRIDE`, `ZENOH_SESSION_CONFIG_URI` and
+`ZENOH_ROUTER_CONFIG_URI` (naming each), and stops a `ros2` daemon that may
+have been started under another RMW. The default Zenoh session config, which
+the sim uses too, connects to the router at `tcp/localhost:7447`. A shell left on
 Fast DDS sees nothing of the sim. Nothing goes in `~/.bashrc`: each shell opts
 in. CAMP on another host is not covered.
 
