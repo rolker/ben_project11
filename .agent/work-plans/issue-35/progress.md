@@ -757,3 +757,11 @@ So mission completion fails on both RMWs, for different reasons. It is not shown
    - map_tide cause (a), mru_transform, a separate issue;
    - the crash guard, unh_marine_navigation#131;
    - the Jazzy backport and the CI run.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 19:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner ("Accept; mission is a new issue"): #35's scope is the bringup stall, fixed (zenoh_script 20/20). Acceptance item 2 (a mission by hand to the end of the line) moves to a new ben_project11 issue with both failures (s57 get_datasets client not ready -> costmap timeout 107; 0-pose plan 103) and the NavigatorMutex error. Review and publish Stage 2. (phase-failed has no reduced-scope answer, friction 33: the implementer appends a complete entry recording this.)
+**After**: phase-failed
+**Decision**: retry
