@@ -805,3 +805,25 @@ Verified: `colcon test --packages-select ben_project11` on Rolling (ROS_DOMAIN_I
 - [x] (suggestion) A signal between the launch `&` and the traps kills the script by default and the EXIT trap stops the router while launch is still starting; install the traps before the `&`, with `forward` no-op on an empty `launch_pid` — `scripts/start_ben_sim.bash:168-173`
 - [x] (suggestion) On Ctrl-C launch gets two INTs (tty + forwarded) and logs "user interrupted with ctrl-c (SIGINT) again, ignoring..."; cosmetic, consider forwarding INT only when the signal did not come from the tty, or note it — `scripts/start_ben_sim.bash:171`
 - [x] (suggestion) `ben_sim_env.bash` only reports an inherited `ZENOH_SESSION_CONFIG_URI`/`ZENOH_CONFIG_OVERRIDE` while the start script unsets them; a joining shell with one set may not reach the sim's router. Either unset in the env file too or make the README say such a shell may not join — `scripts/ben_sim_env.bash:23`, `README.md`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 19:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-35 at `1034e23`
+**Addressed**: Local Review (Pre-Push) at `823fbf6` (2026-12-04 19:46 -05:00)
+**Commits**: bc90b7c, 2c8d77a, b768686, d76c759, 1034e23
+
+### Actions
+- [x] (must-fix) router leak on early exit: `router_pgid=$started` right after the setsid spawn, cleared only when another start won the port; `command -v ss` in step 1 exits 2 — `scripts/start_ben_sim.bash` (bc90b7c)
+- [x] (suggestion) launch and router spawned as `( trap - INT QUIT; exec ... ) &`, so children inherit INT/QUIT not ignored — `scripts/start_ben_sim.bash` (2c8d77a)
+- [x] (suggestion) signal traps installed before any child starts: one handler exits 130/143/129 before the launch (EXIT trap stops a started router), holds a signal while the launch is spawned and forwards it once the pid is known, forwards after — `scripts/start_ben_sim.bash` (b768686)
+- [x] (suggestion) double INT on Ctrl-C: not simple to avoid (bash cannot tell a tty INT from kill -INT; a separate process group changes hangup handling); noted in the header's known limits — `scripts/start_ben_sim.bash` (d76c759)
+- [x] (suggestion) `ben_sim_env.bash` unsets inherited ZENOH_CONFIG_OVERRIDE, ZENOH_SESSION_CONFIG_URI, ZENOH_ROUTER_CONFIG_URI, naming each; README updated — `scripts/ben_sim_env.bash`, `README.md` (1034e23)
+
+### Verification
+- New stub-child tests in `test/test_launch_and_config.py` (stub ros2, ss and router on PATH; nothing binds 7447): ss missing (PATH without ss) exits 2 with no router started; router stopped after the 10 s timeout; INT/TERM/HUP during the wait exit 128+n at once with the router stopped; INT, TERM, HUP-as-TERM forwarded to the launch and its status returned; launch and router SigIgn (read by grep from /proc/self in the stubs, since bash ignores QUIT in itself) have INT and QUIT clear. The SigIgn test fails on the pre-fix script and passes after.
+- `./test.sh --packages-select ben_project11` on Rolling, ROS_DOMAIN_ID=150 (checked free): 81 tests, 0 errors, 0 failures, 0 skipped.
+- Real check (domain 150, 7447 free first, full rolling chain): start_ben_sim.bash started its router, the sim ran 40 s, INT to the process group (as a tty Ctrl-C) ended it in 8 s with exit 0; router stopped, 7447 free, no process left in the group, no rmw_zenohd left. The 20/20 series was not rerun.
+- Fix to my own slip: an intermediate commit dropped the script's exec bit; amended before the next commit, so no commit in the branch carries the mode change.
