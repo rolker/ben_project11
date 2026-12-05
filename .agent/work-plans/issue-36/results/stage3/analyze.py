@@ -220,9 +220,13 @@ def main():
         modes = []
         if r['planner_costmap_timeouts'] or r['local_grids_missing'] or r['global_grids_missing']:
             modes.append('A')
-        if r['zero_pose_n'] or r['at_end_without_following_s'] not in ('', None) or \
-                (r['past_end_logs'] and not r['line_path_sent'] and r['outcome'] != 'line_reached'):
+        # B is the controller stuck past the end of the approach path: its "past the end" log,
+        # or the 0-pose abort it ends in. Reaching the end with no controller goal at all (the
+        # boat drifting after the navigator gave up) is not B; it shows as drifted.
+        if r['zero_pose_n'] or (r['past_end_logs'] and not r['line_path_sent']):
             modes.append('B')
+        elif r['at_end_without_following_s'] not in ('', None):
+            modes.append('drifted')
         r['mode'] = '+'.join(modes) or ('pass' if r['outcome'] == 'line_reached' else 'other')
     with open(os.path.join(results, 'runs.csv'), 'w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
