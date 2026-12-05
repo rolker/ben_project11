@@ -487,3 +487,22 @@ All 5 round-2 items are addressed as the Implementation entry 02688c5 says.
 **Decided-by**: host (orchestrator: round-3 pre-push review e034006 approves, with 0 must-fix and ship recommended. Its one suggestion is wording only, in the start_ben_sim.bash header at lines 17-19: an INT during the start can end with 143. It is carried to the post-push review.)
 **After**: publish
 **Decision**: publish
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-05 18:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #38 at `1ff0991`
+**Sources**: 2 (Local Review (Pre-Push) @ `02688c5` (covers 1ff0991 via bookkeeping; entry e034006), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: all-pass
+
+No GitHub reviews or conversation comments on the PR (no Copilot review was requested; that is the ordinary case). CI: the one check, build-and-test (jazzy), concluded success on 1ff0991 (run 47580846594). It builds on Jazzy only; the Rolling build and tests are the local ones (127 tests, 0 failures, at 02688c5). The owner's decisions (Cyclone for the sim, Mode B path_length_tolerance here, s57_tools#70 stopped, Cyclone traffic on loopback only) are checkpoints in this file and are not reopened.
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ 02688c5) The header says a signal during the job's start ends it with 130 for INT, but INT is forwarded as TERM while the job is still bash, so it can end with 143 (19 of 300 in the round-3 race check; the held-signal test already accepts {130, 143}). Confirmed against the code: lines 17-19 still read "(130 for INT, 143 for TERM and HUP)". Reword to "130 for INT, or 143 when the forwarded TERM ends the job first". Wording only, not must-fix. — `scripts/start_ben_sim.bash`
+
+### False positives
+None.
