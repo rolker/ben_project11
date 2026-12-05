@@ -390,3 +390,31 @@ Specialists: static (pytest 81 passed; shellcheck not installed), governance, pl
 - [x] (suggestion) The RMW warning checks only `RMW_IMPLEMENTATION`. A direct launch on Cyclone without the sim's URI goes to the LAN with no warning. Check the URI too, or document it — `launch/ben_core_launch.py:23-36`
 - [x] (suggestion) Tests: parse `SIM_URI` with ElementTree and assert the lo/multicast and ParticipantIndex paths. Cover the daemon stop, the pre-launch exits (130/143/129) and the held-signal path, none of which a test checks now — `test/test_launch_and_config.py:450-470`
 - [x] (suggestion) Quote `"$__ben_sim_uri"` and `"$BEN_SIM_CYCLONEDDS_URI"` in the exports (the value has spaces; bash is safe, other shells sourcing the file may not be) — `scripts/ben_sim_env.bash:31`, `scripts/start_ben_sim.bash:92`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 17:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-36 at `3736d61`
+**Addressed**: Local Review (Pre-Push) at `4fbca03` (2026-12-05 17:37 -05:00)
+**Commits**: d8c8d9f, 5fe5e98, 901c2f3, 69affd8, 79dadd2, f517a0a, 6a6b7ee, 3736d61
+
+### Actions
+- [x] (must-fix) Both scripts export `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET` and unset `ROS_STATIC_PEERS`, naming an inherited non-SUBNET range or a peer list on stderr; header, README and stub tests (OFF, LOCALHOST, SUBNET, unset, empty, peers alone) for both scripts — `scripts/start_ben_sim.bash`, `scripts/ben_sim_env.bash` (d8c8d9f)
+- [x] (suggestion) A held signal is forwarded as TERM, since INT may still be ignored in the job; comment corrected — `scripts/start_ben_sim.bash` (5fe5e98)
+- [x] (suggestion) The 32-participant cap is attributed to the configuration rmw_cyclonedds_cpp generates — `README.md`, both script headers (901c2f3)
+- [x] (suggestion) README lists separated from paragraphs by blank lines — `README.md` (69affd8)
+- [x] (suggestion) XY and path-length goal checks described separately — `config/nav2_params.yaml` (79dadd2)
+- [x] (suggestion) `rmw_warning` also warns on Cyclone when `CYCLONEDDS_URI` is unset, a file, or does not name lo; tests, README and header updated — `launch/ben_core_launch.py` (f517a0a)
+- [x] (suggestion) Tests: SIM_URI parsed with ElementTree; daemon stop; pre-launch exits 130/143/129; held signal kept as TERM. For the pre-launch exits the traps now go in before the first command — `test/test_launch_and_config.py`, `scripts/start_ben_sim.bash` (6a6b7ee)
+- [x] (suggestion) CYCLONEDDS_URI exports quoted — both scripts (3736d61)
+
+### Verification
+- test_launch_and_config: 106 passed (3 consecutive runs); test_bt_navigator_params: 1 passed (`colcon test --packages-select ben_project11 --parallel-workers 4`).
+- End to end on private domains: `ros2 topic pub`/`echo` with `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` and `ROS_STATIC_PEERS=192.0.2.1;192.0.2.2` inherited.
+  - Domain 93, the old settings (sim URI, inherited range and peers kept): no message in 25 s.
+  - Domains 94 and 95, through `ben_sim_env.bash` (before and after the later commits): both inherited values named, message received; 239.255.0.1 joined on `lo` only; the transmit socket bound to 127.0.0.1.
+  - `enp128s31f6` sent 80 KB and 100 KB in the 22 s runs, against a 129 KB idle baseline over 22 s (other processes on this machine). No packet capture (no root).
+- No new acceptance: SUBNET is the default the 10 of 10 ran with (the driver unset the range; no static peers were set), the sim URI is unchanged, and the warning stays silent with the sim's URI. The signal changes touch only the start and the pre-launch window.
+- Cleanup: no pub, echo or daemon left; the reviewer's four untracked `review-*` files deleted, not committed; nothing pushed.
