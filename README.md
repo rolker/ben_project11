@@ -46,9 +46,10 @@ Why not the others:
 
 Running `ros2 launch marine_simulation simulator_launch.py` directly still
 works, on whatever RMW the shell has. `ben_core_launch.py` then logs a warning
-unless that RMW is `rmw_cyclonedds_cpp` and `CYCLONEDDS_URI` names the loopback
-interface as the script's does; without it, Cyclone's traffic goes out on the
-LAN.
+unless that RMW is `rmw_cyclonedds_cpp` and `CYCLONEDDS_URI` gives the active
+domain (`ROS_DOMAIN_ID`) the loopback interface `lo` and no other, as the
+script's does; otherwise Cyclone's traffic goes out on the LAN. A URI given as
+a file is not read and is warned about too.
 
 ## Joining the sim from other shells (CAMP, ros2 CLI, rviz)
 

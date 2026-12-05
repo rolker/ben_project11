@@ -1,4 +1,5 @@
 import os
+import xml.etree.ElementTree as ET
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
@@ -18,15 +19,59 @@ from launch_ros.actions import SetParametersFromFile
 from launch_ros.substitutions import FindPackageShare
 
 CYCLONE = 'rmw_cyclonedds_cpp'
-# What start_ben_sim.bash's CYCLONEDDS_URI holds to keep Cyclone on loopback.
-LOOPBACK = '<NetworkInterface name="lo" multicast="true"/>'
 
 
-def rmw_warning(rmw_implementation, cyclonedds_uri=None):
+def local_name(element):
+  """An element's tag without its XML namespace."""
+  return element.tag.rsplit('}', 1)[-1]
+
+
+def cyclone_interfaces(cyclonedds_uri, domain_id):
+  """Return the interfaces a CYCLONEDDS_URI gives the domain, or None if it cannot tell.
+
+  The URI is read as XML (a file name or a list of URIs is not read: None). Each
+  <Domain> with no id, id "any" or the active domain's id applies; the result is
+  the list of <NetworkInterface> entries under their General/Interfaces, each
+  its name (or None when it has none, e.g. one given by address). A deprecated
+  General/NetworkInterfaceAddress also gives None. Comments are dropped by the
+  parser, and attribute order does not matter.
+  """
+  try:
+    root = ET.fromstring(cyclonedds_uri)
+  except ET.ParseError:
+    return None
+  if local_name(root) != 'CycloneDDS':
+    return None
+  interfaces = []
+  for domain in root:
+    if local_name(domain) != 'Domain':
+      continue
+    if domain.get('id', 'any').strip() not in ('any', domain_id):
+      continue
+    for general in (e for e in domain if local_name(e) == 'General'):
+      for entry in general:
+        if local_name(entry) == 'NetworkInterfaceAddress':
+          return None
+        if local_name(entry) == 'Interfaces':
+          interfaces.extend(e.get('name') for e in entry if local_name(e) == 'NetworkInterface')
+  return interfaces
+
+
+def active_domain_id(ros_domain_id):
+  """ROS_DOMAIN_ID as a Domain id attribute compares: "0" when unset or empty."""
+  try:
+    return str(int(ros_domain_id or 0))
+  except ValueError:
+    return ros_domain_id.strip()
+
+
+def rmw_warning(rmw_implementation, cyclonedds_uri=None, ros_domain_id=None):
   """Return the warning for a sim not started as start_ben_sim.bash starts it, or None.
 
-  None only on rmw_cyclonedds_cpp with a CYCLONEDDS_URI that keeps Cyclone on
-  loopback. A URI given as a file is not read: it is warned about as well.
+  None only on rmw_cyclonedds_cpp with a CYCLONEDDS_URI whose interfaces for
+  the active domain (ROS_DOMAIN_ID, 0 when unset) are exactly lo, as
+  start_ben_sim.bash's are. A URI given as a file is not read: it is warned
+  about as well.
   """
   if rmw_implementation != CYCLONE:
     return (
@@ -34,17 +79,20 @@ def rmw_warning(rmw_implementation, cyclonedds_uri=None):
       f'meant to run on {CYCLONE}: start it with `ros2 run ben_project11 start_ben_sim.bash`; '
       'on Fast DDS Nav2 bringup stalls (ben_project11#35), and on rmw_zenoh_cpp the chart '
       'grids can be lost (ben_project11#36)')
-  if LOOPBACK not in (cyclonedds_uri or ''):
+  interfaces = cyclone_interfaces(cyclonedds_uri or '', active_domain_id(ros_domain_id))
+  if interfaces != ['lo']:
     return (
       f'CYCLONEDDS_URI is {cyclonedds_uri or "unset"}, not the ben sim\'s loopback '
-      'configuration: the sim\'s traffic, chart grids included, may go out on the LAN '
-      '(ben_project11#36); start it with `ros2 run ben_project11 start_ben_sim.bash`')
+      'configuration (its only network interface for this domain lo): the sim\'s traffic, '
+      'chart grids included, may go out on the LAN (ben_project11#36); start it with '
+      '`ros2 run ben_project11 start_ben_sim.bash`')
   return None
 
 
 def warn_if_not_cyclone(context):
   """Log rmw_warning() for this process's RMW and URI. Run only when is_simulator is true."""
-  message = rmw_warning(os.environ.get('RMW_IMPLEMENTATION'), os.environ.get('CYCLONEDDS_URI'))
+  message = rmw_warning(os.environ.get('RMW_IMPLEMENTATION'), os.environ.get('CYCLONEDDS_URI'),
+                        os.environ.get('ROS_DOMAIN_ID'))
   if message:
     get_logger('ben_core_launch').warning(message)
   return []

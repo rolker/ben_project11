@@ -28,9 +28,12 @@ What is checked:
   override after the file, so that it wins);
 - the RMW warning of ben_core_launch.py: rmw_warning gives a message for an
   unset RMW and for rmw_fastrtps_cpp and rmw_zenoh_cpp, and for
-  rmw_cyclonedds_cpp with a CYCLONEDDS_URI that is unset, a file or does not
-  name the loopback interface, and none for rmw_cyclonedds_cpp with the
-  sim's URI; the
+  rmw_cyclonedds_cpp with a CYCLONEDDS_URI that is unset, a file, not XML,
+  or gives the active domain any interface but lo (lo and a LAN interface, lo
+  only for another domain id, lo only in a comment, an interface by address);
+  and none for rmw_cyclonedds_cpp with the sim's URI or another whose only
+  interface for the active domain is lo (attributes in any order, a Domain id
+  of any or the active one, a namespace, a comment beside it); the
   launch description runs it only when is_simulator is true (evaluated
   through a LaunchContext), so the real boat (is_simulator false) logs
   nothing;
@@ -817,18 +820,50 @@ def test_rmw_warning_for_other_rmws(rmw):
     assert 'ben_project11#35' in message and 'ben_project11#36' in message
 
 
-def test_no_rmw_warning_on_cyclone_with_the_sim_uri():
-    assert load('ben_core_launch.py').rmw_warning('rmw_cyclonedds_cpp', SIM_URI) is None
+def cyclone_uri(*domains, root='<CycloneDDS>'):
+    # A CYCLONEDDS_URI of the given Domain elements, each (attributes, interfaces).
+    body = ''.join(
+        f'<Domain{attributes}><General><Interfaces>{interfaces}</Interfaces></General></Domain>'
+        for attributes, interfaces in domains)
+    return f'{root}{body}</CycloneDDS>'
 
 
-@pytest.mark.parametrize('uri', [
-    None, '', '/home/user/cyclonedds.xml',
-    '<CycloneDDS><Domain><Discovery><ParticipantIndex>none</ParticipantIndex>'
-    '</Discovery></Domain></CycloneDDS>',
+LO = '<NetworkInterface name="lo" multicast="true"/>'
+
+
+@pytest.mark.parametrize('uri, domain_id', [
+    (SIM_URI, None),
+    (SIM_URI, '7'),                                                 # no id: every domain
+    (cyclone_uri(('', '<NetworkInterface multicast="true" name="lo"/>')), None),  # attribute order
+    (cyclone_uri(('', '<NetworkInterface name="lo"/>')), None),
+    (cyclone_uri((' id="any"', LO)), '3'),
+    (cyclone_uri((' id="3"', LO)), '3'),
+    (cyclone_uri((' id="3"', '<NetworkInterface name="eth0"/>'), (' id="any"', LO)), None),
+    (cyclone_uri(('', '<!-- <NetworkInterface name="eth0"/> -->' + LO)), None),
+    (cyclone_uri(('', LO), root='<CycloneDDS xmlns="https://cdds.io/config">'), None),
 ])
-def test_rmw_warning_on_cyclone_off_loopback(uri):
-    # Cyclone without the sim's loopback interface goes out on the LAN.
-    message = load('ben_core_launch.py').rmw_warning('rmw_cyclonedds_cpp', uri)
+def test_no_rmw_warning_on_cyclone_on_loopback_alone(uri, domain_id):
+    assert load('ben_core_launch.py').rmw_warning('rmw_cyclonedds_cpp', uri, domain_id) is None
+
+
+@pytest.mark.parametrize('uri, domain_id', [
+    (None, None), ('', None), ('/home/user/cyclonedds.xml', None),
+    ('file:///home/user/cyclonedds.xml', None), ('<CycloneDDS', None),
+    ('<CycloneDDS><Domain><Discovery><ParticipantIndex>none</ParticipantIndex>'
+     '</Discovery></Domain></CycloneDDS>', None),
+    (cyclone_uri(('', LO + '<NetworkInterface name="eth0"/>')), None),   # lo and the LAN
+    (cyclone_uri(('', LO), ('', '<NetworkInterface name="eth0"/>')), None),
+    (cyclone_uri((' id="5"', LO)), None),                    # lo only for another domain
+    (cyclone_uri((' id="5"', LO)), '0'),
+    (cyclone_uri(('', LO)).replace('<Domain>', '<Domain><General>'
+                                   '<NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>'
+                                   '</General>'), None),
+    (cyclone_uri(('', '<!-- ' + LO + ' -->')), None),        # lo only in a comment
+    (cyclone_uri(('', '<NetworkInterface address="127.0.0.1"/>')), None),
+])
+def test_rmw_warning_on_cyclone_off_loopback(uri, domain_id):
+    # Cyclone with any interface but lo, or none named, goes out on the LAN.
+    message = load('ben_core_launch.py').rmw_warning('rmw_cyclonedds_cpp', uri, domain_id)
     assert 'CYCLONEDDS_URI' in message and 'LAN' in message
     assert 'start_ben_sim.bash' in message and 'ben_project11#36' in message
 
@@ -857,7 +892,8 @@ def test_rmw_warning_only_for_the_sim(monkeypatch, is_simulator, rmw, uri, warne
     module = load('ben_core_launch.py')
     recorder = Recorder()
     monkeypatch.setattr(module, 'get_logger', lambda name: recorder)
-    for name, value in (('RMW_IMPLEMENTATION', rmw), ('CYCLONEDDS_URI', uri)):
+    for name, value in (('RMW_IMPLEMENTATION', rmw), ('CYCLONEDDS_URI', uri),
+                        ('ROS_DOMAIN_ID', None)):
         if value is None:
             monkeypatch.delenv(name, raising=False)
         else:
