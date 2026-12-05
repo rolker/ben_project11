@@ -150,3 +150,37 @@ Revision 2 applies Plan Review 43bcc6b's four fixes, as recorded in Checkpoint c
 4. **The router.** The driver never runs `pkill rmw_zenohd`. A leak is reported, not killed.
 
 The open question on s57_tools as the s57 repo is dropped, because the code settles it.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-05 04:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #36 — Ben sim on Rolling: missions do not complete (s57 client not ready, 0-pose plan, NavigatorMutex error)
+**Plan**: `.agent/work-plans/issue-36/plan.md` at `cbe78ba`
+**Branch**: `feature/issue-36`
+**Serves**: The project11 milestone: the ben standalone sim on Rolling, which gates the default-branch switch (no project goals or design document set).
+
+Delta review of cbe78ba (entry 54b95a2) against Plan Review 43bcc6b's four findings:
+
+| Finding | Status | Notes |
+|---|---|---|
+| 1. Full chain | Resolved | Steps 1 and 7 source `ROS_CHAIN` (/opt/ros/rolling, then underlay through ui) then the overlays; `env.sh` is for the build only. |
+| 2. Probe read-out | Resolved | Case (c), a client created before the server, is added; "no probe sticks" now reads "not reproduced outside the costmap"; rmw_zenoh debug logs from the stuck controller_server are the deciding evidence. |
+| 3. Repeat rule | Resolved | Counted per mode: at least 5 runs, until each mode seen has 2 runs or 10 runs total; a mode seen once is unconfirmed. |
+| 4. Router kill | Resolved | No `pkill rmw_zenohd`; only `start_ben_sim.bash` stops a router it started; a leak is reported, not killed. |
+
+### Findings
+
+1. **Minor (no re-review needed)** — The plan enables `rmw_zenoh_cpp:=debug` "in the stuck-client runs", but a run is not known to stick until it is under way. Enable it on the controller_server in every Stage 1 run (or note the log volume it costs), so a stuck run is never missed.
+
+Open questions: both remaining ones (whether a TaskNavigator-side NavigatorMutex fix counts as touching the deferred CAMP to mission_manager path; 9/10 vs 10/10 acceptance) are genuine owner decisions and are posed correctly. Dropping the s57_tools question is right: the code settles it.
+
+### Summary
+
+All four findings are resolved. The plan is ready for Stage 1, with the debug logging turned on in every run.
+
+### Recommended Actions
+
+- [ ] Turn on `rmw_zenoh_cpp:=debug` for the controller_server in every Stage 1 run, not only in stuck ones.
