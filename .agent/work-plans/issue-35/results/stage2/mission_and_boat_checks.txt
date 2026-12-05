@@ -1,0 +1,13 @@
+mission 1 (zenoh via script): accepted=True after 1 command(s); tasks ['done_hover', 'handcheck_set', 'handcheck_set/handcheck_line'] reached=False travelled=13 m, 189 m from the end after 301 s, line status 'outcome: failed\nreason: survey_line_failed' 
+  local costmap: get datasets requests unanswered >5 s (3 pruned), then 'service is not ready' ~5/s for the rest of the run while a new client got a reply in 0.4 s; follow_path aborted 107 'Costmap timed out waiting for update'
+mission2 up=1
+accepted=True after 1 command(s); tasks ['done_hover', 'handcheck_set', 'handcheck_set/handcheck_line']
+reached=False travelled=225 m, 65 m from the end after 300 s, line status 'outcome: failed\nreason: survey_line_failed'
+mission2 notready=0 unreplied=0 costmap_timeout=0
+mission2 after: 7447 free, holders 2
+mission_compose up=1
+accepted=False after 4 command(s); tasks []
+mission_compose notready=0 unreplied=0 costmap_timeout=4
+mission_compose after: 7447 free, holders 2
+  mission2 failure: IsPathValid failed, follow_path 103 'Resulting plan has 0 poses'
+boat path (ben_core_launch.py, Fast DDS, domain 58): is_simulator:=false 21 processes, 0 warning lines; is_simulator:=true 21 processes, 1 warning line

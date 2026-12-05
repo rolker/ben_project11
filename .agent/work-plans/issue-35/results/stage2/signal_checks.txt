@@ -1,0 +1,21 @@
+19:13:34 sig_INT-group: up=1 script=3344466 group=3344441 router_line="router: started rmw_zenohd pid 3344579 pgid 3344579 "
+19:13:38 sig_INT-group: group gone after 4.553s; 7447 free after 4.592s; domain holders left 2; stop line: 1
+19:13:50 sig_TERM: up=1 script=3353942 group=3353913 router_line="router: started rmw_zenohd pid 3354067 pgid 3354067 "
+19:13:55 sig_TERM: group gone after 4.551s; 7447 free after 4.591s; domain holders left 2; stop line: 1
+19:14:07 sig_HUP: up=1 script=3356930 group=3356901 router_line="router: started rmw_zenohd pid 3357039 pgid 3357039 "
+19:14:13 sig_HUP: group gone after 5.551s; 7447 free after 5.587s; domain holders left 2; stop line: 1
+19:14:26 reuse: up=1 script=3372725 group=3372515 router_line="router: reusing rmw_zenohd pid 3371834 owned by roland"
+19:14:41 reuse: group gone after 4.039s; 7447 STILL HELD after 14.62s; domain holders left 3; stop line: 0
+19:14:41 reuse: hand router 3371834 still alive: yes; line: router: reusing rmw_zenohd pid 3371834 owned by roland
+19:14:56 kill9: up=1 script=3398285 group=3398260 router_line="router: started rmw_zenohd pid 3398876 pgid 3398876 "
+19:14:59 kill9: router 3398876 alive after kill -9: yes; 7447 held
+19:15:16 kill9_next: up=1 script=3401955 group=3401930 router_line="router: reusing rmw_zenohd pid 3398876 owned by roland"
+19:15:31 kill9_next: group gone after 4.054s; 7447 STILL HELD after 14.73s; domain holders left 3; stop line: 0
+19:15:31 kill9_next: line: router: reusing rmw_zenohd pid 3398876
+19:15:33 after hand stop (pkill -INT -x rmw_zenohd): 7447 free
+19:15:35 nonrouter: exit 3; port 7447 is held by python3 (pid 3404317), not rmw_zenohd
+19:17:37 tmux: up=0
+19:17:37 tmux: script gone, 7447 free after .0867s; domain holders left 2; stop line: 0
+19:17:37 done
+(tmux case of the run above failed to start: the tmux server lacked the sourced chain. Rerun with the chain sourced in the pane:)
+tmux: up=1 router started; tmux kill-session -> script gone, 7447 free after 20.65 s, router stop line printed, 0 domain holders 10 s later

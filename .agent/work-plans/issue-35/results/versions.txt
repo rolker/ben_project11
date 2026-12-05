@@ -1,0 +1,9 @@
+ros-rolling-fastdds 3.6.3-1resolute.20261125.153535
+ros-rolling-rmw-cyclonedds-cpp 4.2.3-1resolute.20261201.090938
+ros-rolling-rmw-fastrtps-cpp 9.6.2-1resolute.20261201.085402
+ros-rolling-rmw-zenoh-cpp 0.14.2-1resolute.20261201.072648
+ros-rolling-rosidl-dynamic-typesupport-fastrtps 0.6.1-1resolute.20261125.161531
+ros-rolling-rosidl-typesupport-fastrtps-c 3.10.2-1resolute.20261201.072406
+ros-rolling-rosidl-typesupport-fastrtps-cpp 3.10.2-1resolute.20261201.072140
+ros-rolling-zenoh-cpp-vendor 0.14.2-1resolute.20261130.152209
+ 15:00:11 up 1 day,  5:35,  4 users,  load average: 5.73, 6.41, 4.62
