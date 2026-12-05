@@ -249,6 +249,21 @@ def test_every_named_package_is_declared():
     assert not missing, f'not declared in package.xml: {missing}'
 
 
+# Goal checker of controller_server
+
+
+def test_goal_checker_path_length_tolerance():
+    # Rolling's SimpleGoalChecker also requires the remaining plan to be shorter
+    # than path_length_tolerance (default 1.0 m). The approach plans have poses
+    # about 1.45 m apart, so with the default the goal is never reached and the
+    # line never starts (ben_project11#36, mode B).
+    params = yaml_files()['nav2_params.yaml']['controller_server']['ros__parameters']
+    for checker in params['goal_checker_plugins']:
+        block = params[checker]
+        assert 'path_length_tolerance' in block, checker
+        assert 1.45 <= block['path_length_tolerance'] <= block['xy_goal_tolerance'], checker
+
+
 # Error codes of bt_task_navigator
 
 

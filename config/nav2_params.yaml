@@ -64,6 +64,13 @@ controller_server:
       plugin: "nav2_controller::SimpleGoalChecker"
       xy_goal_tolerance: 4.5
       yaw_goal_tolerance: 5.0
+      # Nav2 after Jazzy (Rolling): the XY check also fails while the
+      # remaining (transformed) plan is longer than this, default 1.0 m. The
+      # planner's approach paths have poses about 1.45 m apart, so the last
+      # segment never got below 1.0 m, the approach goal was never reached and
+      # the line was never started (ben_project11#36, mode B). Equal to
+      # xy_goal_tolerance, so the XY tolerance alone decides. Jazzy ignores it.
+      path_length_tolerance: 4.5
 
     FollowPath:
       plugin: "marine_nav_crabbing_path_follower::CrabbingPathFollower"
