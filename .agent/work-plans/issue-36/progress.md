@@ -514,3 +514,18 @@ None.
 **Decided-by**: host (orchestrator: Integrated Review ae2430c has one open finding, the wording of the start_ben_sim.bash header at lines 17-19. It is one comment line, cheaper to fix than to defer. The PR body does have a `## Decision summary`; the triage's "none yet" was wrong.)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 18:13 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #38 at `c488882`
+**Addressed**: Integrated Review at `1ff0991` (2026-12-05 18:12 -05:00)
+**Commits**: c488882
+
+### Actions
+- [x] Header said an INT arriving while the job is being started ends it with 130; reworded to "130 for INT, or 143 when the TERM it is forwarded as ends the job first; 143 for TERM and HUP". Comment only, no code change. The block comment at line 97 (the marker check's own status) and the test docstring ("130, 143") were already accurate and left as is. — `scripts/start_ben_sim.bash:17-20`
+
+### Checks
+- `colcon test --packages-select ben_project11 --parallel-workers 4`: Summary: 127 tests, 0 errors, 0 failures, 0 skipped
