@@ -33,7 +33,7 @@ __ben_sim_uri='<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="
 if [ -n "${CYCLONEDDS_URI+x}" ] && [ "$CYCLONEDDS_URI" != "$__ben_sim_uri" ]; then
   echo "ben_sim_env: replacing inherited CYCLONEDDS_URI=$CYCLONEDDS_URI" >&2
 fi
-export CYCLONEDDS_URI=$__ben_sim_uri
+export CYCLONEDDS_URI="$__ben_sim_uri"
 unset __ben_sim_uri
 # Keep in step with start_ben_sim.bash.
 if [ -n "${ROS_AUTOMATIC_DISCOVERY_RANGE:-}" ] && [ "$ROS_AUTOMATIC_DISCOVERY_RANGE" != SUBNET ]; then

@@ -127,7 +127,7 @@ fi
 if [ -n "${CYCLONEDDS_URI+x}" ] && [ "$CYCLONEDDS_URI" != "$BEN_SIM_CYCLONEDDS_URI" ]; then
   err "replacing inherited CYCLONEDDS_URI=$CYCLONEDDS_URI"
 fi
-export CYCLONEDDS_URI=$BEN_SIM_CYCLONEDDS_URI
+export CYCLONEDDS_URI="$BEN_SIM_CYCLONEDDS_URI"
 # Discovery range and static peers (see the header). Keep in step with
 # ben_sim_env.bash.
 if [ -n "${ROS_AUTOMATIC_DISCOVERY_RANGE:-}" ] && [ "$ROS_AUTOMATIC_DISCOVERY_RANGE" != SUBNET ]; then
