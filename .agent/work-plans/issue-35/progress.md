@@ -784,3 +784,24 @@ So mission completion fails on both RMWs, for different reasons. It is not shown
   - the failed Fast DDS comparison run;
   - the NavigatorMutex error.
 - Next: review and publish Stage 2. Nothing is pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 19:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-35 at `823fbf6`
+**Base**: origin/rolling
+**Depth**: Standard (reason: new shell entry point with process/signal handling, launch change, ~390 lines; per handoff)
+**Must-fix**: 1 | **Suggestions**: 4
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+Verified: `colcon test --packages-select ben_project11` on Rolling (ROS_DOMAIN_ID=150, checked free): 72 tests, 0 failures. Sim not run. shellcheck not installed. Cross-model: codex completed; its findings on loopback-only router, any-rmw_zenohd reuse and printed override values dropped (owner-accepted design / documented limits in the plan and script header). Claude adversarial completed. Launch warning is boat-safe (`is_simulator` defaults false; IfCondition evaluated in context; tested). No Jazzy breakage found (same rmw_zenohd path and default configs in 0.2.13; rosdep key exists).
+
+### Findings
+- [ ] (must-fix) A router the script started leaks if the script ends before `router_pgid` is set: the 10 s timeout exit 3, Ctrl-C/TERM/HUP during the readiness wait, or `ss` missing (every run then starts a router and exits 3). Set `router_pgid=$started` right after the `setsid` spawn (pid = pgid, checked), clear it only on the lost-race branch; check `command -v ss` in step 1 (exit 2). Codex and Claude both found it — `scripts/start_ben_sim.bash:144-158`
+- [ ] (suggestion) `ros2 launch` (and the router) start with SIGINT/SIGQUIT ignored, as `&` jobs of a non-interactive bash (verified); launch overrides it, but nodes inherit it, so rclpy nodes get no KeyboardInterrupt on shutdown and non-ROS children wait for launch's TERM escalation. `( trap - INT QUIT; exec ros2 launch ... "$@" ) &` restores it (verified; `$!` stays the launch pid); same for the router spawn — `scripts/start_ben_sim.bash:144,168`
+- [ ] (suggestion) A signal between the launch `&` and the traps kills the script by default and the EXIT trap stops the router while launch is still starting; install the traps before the `&`, with `forward` no-op on an empty `launch_pid` — `scripts/start_ben_sim.bash:168-173`
+- [ ] (suggestion) On Ctrl-C launch gets two INTs (tty + forwarded) and logs "user interrupted with ctrl-c (SIGINT) again, ignoring..."; cosmetic, consider forwarding INT only when the signal did not come from the tty, or note it — `scripts/start_ben_sim.bash:171`
+- [ ] (suggestion) `ben_sim_env.bash` only reports an inherited `ZENOH_SESSION_CONFIG_URI`/`ZENOH_CONFIG_OVERRIDE` while the start script unsets them; a joining shell with one set may not reach the sim's router. Either unset in the env file too or make the README say such a shell may not join — `scripts/ben_sim_env.bash:23`, `README.md`
