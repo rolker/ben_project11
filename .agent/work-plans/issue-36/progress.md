@@ -124,3 +124,11 @@ The plan is well staged, its code claims hold, and it respects the owner's defer
 - [ ] Step 4: add a client-created-before-server case; read "no probe sticks" as "not reproduced outside the costmap", and capture rmw_zenoh graph logging in a stuck run.
 - [ ] Step 3: per-mode repeat rule (each observed mode at least twice, or 10 runs; once = unconfirmed).
 - [ ] `mission_run.bash`: no `pkill -x rmw_zenohd` fallback; stop only the router the run started.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-05 04:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: Plan Review 43bcc6b needs-work; revise with its four fixes: full ROS chain through ui plus overlays in steps 1 and 7; repeat rule per mode (each mode seen >= 2 runs or 10 runs total, single-run modes reported unconfirmed); probe adds a client created before its server, and a no-repro result reads "not reproduced outside the costmap", with rmw_zenoh debug logs from the stuck process; driver must never pkill rmw_zenohd. s57_tools as the s57 repo is settled by the code, not an owner question.)
+**After**: plan
+**Decision**: revise
