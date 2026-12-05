@@ -29,7 +29,11 @@ What reading the code shows (in `~/project11/rolling`; the sim was not run):
 
 ### Stage 1: reproduce and classify (ben worktree, this branch; no code change)
 
-1. **Build the overlay.** The hosted `rolling/platforms` install has no `start_ben_sim.bash`, because it predates #35's merge. Build this worktree with `MAKEFLAGS=-j4 ./build.sh --parallel-workers 4` from the package worktree root. Sources come from `env.sh`: the chain, then this overlay.
+1. **Build the overlay.** The hosted `rolling/platforms` install has no `start_ben_sim.bash`, because it predates #35's merge. Build this worktree with `MAKEFLAGS=-j4 ./build.sh --parallel-workers 4` from the package worktree root. `env.sh` is for the build only: it leaves out sensors, simulation and ui, and `start_ben_sim.bash` exits without `marine_simulation`.
+
+   **Runtime sourcing**, as #35's harness did:
+   - the full chain first (`ROS_CHAIN`): `/opt/ros/rolling`, then `rolling/{underlay,core,platforms,sensors,simulation,ui}`;
+   - then this worktree's `platforms_ws/install/local_setup.bash` (`OVERLAY`).
 
 2. **Write the driver, `results/stage1/mission_run.bash`.** It is modelled on #35's `run_nav2_stall_zenoh_script.sh`: the cwd and log directory are per run, and the domain holder check is kept. One run does the following:
    - Pick a private `ROS_DOMAIN_ID` (61-99) and check that no process holds it.
@@ -38,6 +42,9 @@ What reading the code shows (in `~/project11/rolling`; the sim was not run):
    - Send a 160 m two-waypoint line from a shell that sourced `ben_sim_env.bash`, through `results/stage1/send_line.py`. That script sends `replace_task mission_plan <json>` on `/ben/marine/mission_manager/command`, then sets `piloting_mode` to autonomous. It uses `line_mission` and `mission_command` from `marine_simulation/scripts/demo_boats_selftest.py`, which is the CAMP path.
    - Watch the boat for at most 420 s, then stop with INT and check that the domain and the started router are gone.
    - The runs are sequential.
+   - **The router.** The driver never runs `pkill rmw_zenohd`, nor anything else that could stop the shared router on 7447 or another user's. #35's `pkill -x` fallback is left out.
+     - The driver relies on `start_ben_sim.bash`, which stops only a router it started itself.
+     - Afterwards, a router the script started that still runs, or one with no known pid, is reported as a leak. It is not killed.
 
 3. **Record one CSV row per run** in `results/stage1/runs.csv`:
    - the outcome (reached the end, or failed), the line task's status, and the `follow_path` and `compute_path` error codes with their texts;
@@ -45,16 +52,27 @@ What reading the code shows (in `~/project11/rolling`; the sim was not run):
    - plan pose counts: a narrow `ros2 bag record` of the global `plan` and the controller's local plan, `local_costmap/costmap` metadata (origin and size), and the odometry. Per 103 abort, it gives the pose count, the plan's first and last pose and stamp, the boat's position, and whether the plan lies in the local window;
    - the NavigatorMutex lines: their count, the timestamps, which process logged them, and the nearest `TaskNavigator: Preempting goal`, `Received goal` and mission_manager `send_goal` lines.
 
-   **n ≥ 5 runs.** If fewer than 2 of the 5 fail, run 5 more.
+   **Repeat rule, counted per mode.**
+   - Make at least 5 runs.
+   - Keep going until each failure mode seen has at least 2 runs, or there are 10 runs in all.
+   - A mode seen only once is reported as unconfirmed.
 
 4. **Separate s57_layer from rmw_zenoh.** This uses `results/stage1/client_probe.py`, a small rclpy node outside Nav2. In one process it creates a `GetDatasets` client:
+   - **(c)** before s57_grids starts. This is the likely order in the sim, where the costmap configures while s57_grids is still starting.
    - **(a)** at the same moment s57_grids starts (both started together, without the full sim);
    - **(b)** 60 s later.
 
    Each client polls `service_is_ready()` and sends a request every 0.2 s for 10 minutes, logging readiness changes and the latencies.
    - Run it on rmw_zenoh (3 repetitions) and on Fast DDS (3 repetitions).
    - Repeat it once against the full sim during a mission, beside the stuck costmap client.
-   - **How to read it:** if (a) sticks on Zenoh but not on Fast DDS, the cause is rmw_zenoh; collect a minimal reproduction for upstream. If neither probe sticks while the costmap's client does, look at s57_layer: its callback group, its executor, the costmap's executor.
+
+   **How to read it:**
+   - If a probe sticks on Zenoh but not on Fast DDS, the cause is rmw_zenoh. Collect a minimal reproduction for upstream.
+   - If no probe sticks while the costmap's client does, the result reads "not reproduced outside the costmap". That leaves both s57_layer and rmw_zenoh under the costmap's load open.
+
+   **To settle it, capture rmw_zenoh's debug logs from the stuck process itself.**
+   - In the stuck-client runs, start the controller_server, whose local costmap is the stuck one, with `--log-level rmw_zenoh_cpp:=debug`, passed through the launch's `ros_arguments` or an equivalent env override recorded in the run notes.
+   - The log should show the graph cache's liveliness-token events for `/ben/s57/get_datasets`: whether the server's token was dropped or never arrived in that process, against the request ids that were pruned.
 
 5. **Classify and stop.** Write `results/stage1/summary.md`, which sorts each failure into a mode (s57 client stuck, 0-pose plan, other) with its evidence and a candidate owning repo. Record the NavigatorMutex finding (real double request or false alarm) only. Append the Stage 1 entry, then hand off to the **owner checkpoint**, where the owner chooses each fix and any new issues.
 
@@ -67,7 +85,7 @@ What reading the code shows (in `~/project11/rolling`; the sim was not run):
    - Each fix is built with `--parallel-workers 4` and `MAKEFLAGS=-j4`, and goes in as its own PR, linked from #36.
    - An rmw_zenoh cause gets an upstream issue draft for the owner, plus a workaround note in `start_ben_sim.bash` if a workaround exists.
 
-7. **Overlay to test together.** Use the chain from `env.sh`, then each fix worktree's `<layer>_ws/install/local_setup.bash` in layer order (core before simulation), then this worktree's `platforms_ws/install/local_setup.bash`. Pass it to the driver as `ROS_CHAIN` and `OVERLAY`, as #35 did. Packages above an overridden one (in platforms, for example) are not rebuilt unless the fix changes a header or interface they use. If it does, rebuild them in this worktree.
+7. **Overlay to test together.** Use the full chain through ui (`ROS_CHAIN` as in step 1, not `env.sh`), then each fix worktree's `<layer>_ws/install/local_setup.bash` in layer order (core before simulation), then this worktree's `platforms_ws/install/local_setup.bash`. Pass it to the driver as `ROS_CHAIN` and `OVERLAY`, as #35 did. Packages above an overridden one (in platforms, for example) are not rebuilt unless the fix changes a header or interface they use. If it does, rebuild them in this worktree.
 
 ### Stage 3: acceptance (ben worktree, with the Stage 2 overlays)
 
@@ -126,7 +144,6 @@ No change to the design picture. The NavigatorMutex finding is recorded only. Th
 
 ## Open Questions
 
-- The brief places s57_layer in unh_marine_navigation. The code is in rolker/s57_tools. Is that the repo for that fix?
 - If NavigatorMutex turns out to be a Nav2 or TaskNavigator false alarm, does a fix in unh_marine_navigation count as touching the deferred command path?
 - Acceptance bar: 9 of 10, or 10 of 10?
 
@@ -134,7 +151,7 @@ No change to the design picture. The NavigatorMutex finding is recorded only. Th
 
 - One private `ROS_DOMAIN_ID` per run; runs are sequential.
 - The shared router stays on 7447: rmw_zenoh keeps domains apart by prefixing every key expression with the domain id.
-- Nothing is left running. After each run, the domain holders and `pgrep rmw_zenohd` are checked, and only a router the run started is stopped.
+- Nothing is left running. After each run, the domain holders and `pgrep rmw_zenohd` are checked. Only `start_ben_sim.bash` stops a router, and only one it started. The driver never uses `pkill rmw_zenohd`.
 - Builds use `-j 4`.
 - unh_marine_navigation#131 is not folded in.
 
