@@ -323,3 +323,17 @@ The sim now runs on Cyclone, and the 10-of-10 Stage 3 acceptance holds. This fol
   - No sim process is left, no domain is held, no rmw_zenohd ran, and 7447 is free.
   - Scratch run directories are in the session scratchpad and are removed at the end.
   - Nothing was pushed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-05 10:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner ("This machine only (Recommended)", asked whether the ben sim's Cyclone traffic should stay on this machine. The Stage 4 runs showed multicast to 239.255.0.1 on enp128s31f6, 130 to 473 MB per run.)
+**After**: phase-failed
+**Phase**: implement
+**Decision**: retry
+
+Restrict the sim's Cyclone traffic to this machine.
+- **Config:** set the CYCLONEDDS_URI that `start_ben_sim.bash` and `ben_sim_env.bash` export to the loopback interface. This matches how the Zenoh setup behaved. CAMP then runs on this machine too, so say so in the README.
+- **Check:** confirm on the LAN interface that the sim sends nothing beyond the idle baseline.
+- **Acceptance:** rerun the 10-of-10 Stage 3 acceptance through the scripts, with the line followed in every run.
