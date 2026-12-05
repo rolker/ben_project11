@@ -538,9 +538,15 @@ def discovery_environment(environment, discovery_range, peers):
 
 
 def assert_discovery_named(stderr, discovery_range, peers, named_range, named_peers):
-    assert (f'replacing inherited ROS_AUTOMATIC_DISCOVERY_RANGE={discovery_range}'
-            in stderr) == named_range, stderr
-    assert (f'unsetting inherited ROS_STATIC_PEERS={peers}' in stderr) == named_peers, stderr
+    # Named: the line with the inherited value. Not named: no such line at all,
+    # whatever the value (an unset one has no value to look for).
+    for prefix, value, named in (
+            ('replacing inherited ROS_AUTOMATIC_DISCOVERY_RANGE=', discovery_range, named_range),
+            ('unsetting inherited ROS_STATIC_PEERS=', peers, named_peers)):
+        if named:
+            assert f'{prefix}{value}' in stderr, stderr
+        else:
+            assert prefix not in stderr, stderr
 
 
 @pytest.mark.parametrize('discovery_range, peers, named_range, named_peers', DISCOVERY_CASES)
