@@ -337,3 +337,32 @@ Restrict the sim's Cyclone traffic to this machine.
 - **Config:** set the CYCLONEDDS_URI that `start_ben_sim.bash` and `ben_sim_env.bash` export to the loopback interface. This matches how the Zenoh setup behaved. CAMP then runs on this machine too, so say so in the README.
 - **Check:** confirm on the LAN interface that the sim sends nothing beyond the idle baseline.
 - **Acceptance:** rerun the 10-of-10 Stage 3 acceptance through the scripts, with the line followed in every run.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 17:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-36 at `1a438e6`
+
+The sim's Cyclone traffic now stays on loopback, and the 10-of-10 acceptance holds. This follows Checkpoint 803acbe (owner: "This machine only"). Results are in `.agent/work-plans/issue-36/results/stage4/acceptance_lo/` (`summary.md`).
+
+- **`507ee0b`, loopback only.**
+  - The `CYCLONEDDS_URI` that `start_ben_sim.bash` and `ben_sim_env.bash` export adds `<NetworkInterface name="lo" multicast="true"/>` and keeps `ParticipantIndex none`.
+  - `lo` has no MULTICAST flag, so Cyclone must be told to use multicast there. Discovery then works by multicast on `lo`.
+  - A pre-check with `ros2 topic pub` and `echo` on domain 97 got the message. The group was joined on `lo` only.
+  - The README and the script headers now say the sim is local to this machine: CAMP, rviz and the CLI join from here, and no other host can.
+  - The URI test is updated. test_launch_and_config: 84 tests, 0 failures.
+- **`1a438e6`, the acceptance: 10 of 10** (runs 51-60, domains 81-90).
+  - It used the same frozen driver, restored from `results/stage4/` with matching sha256s, through the changed scripts.
+  - Every grid arrived and every line was followed. There was no lost reply, no 0-pose abort and no RMW warning.
+  - Only 1 run had the startup planner 307, against 4 of 10 on the LAN interface. On loopback the grids land sooner.
+- **Nothing of the sim leaves the machine.**
+  - `enp128s31f6` sent 0.6-9.7 MB per run, against 130-473 MB before. Idle with no sim it sent 0.68 and 0.81 MB per 80 s.
+  - At 30 s into every run, 239.255.0.1 was joined on `lo`, not on enp.
+  - The sim's Cyclone transmit sockets are bound to 127.0.0.1.
+  - In run 55, a per-process count of TCP sent to non-loopback peers came to 4.0 of enp's 5.0 MB, all from other processes on this machine (`agy` 3.95 MB). No sim process had a non-loopback connection.
+  - A packet capture was not possible without root.
+- **Recorded only:**
+  - In run 56, CAMP logged one "Error in destruction of rcl subscription handle ... node_type_cache.c:226". It was left for the CAMP topic-discovery review.
+  - NavigatorMutex logged 4 lines per run, as before.
+- **Cleanup.** No sim process is left, no domain is held, no rmw_zenohd ran, and 7447 is free. Nothing was pushed.
