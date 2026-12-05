@@ -1,0 +1,38 @@
+[mission_manager-5] [INFO] [1796506544.438574302] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796506544.440130552] [ben.mission_manager]: Goal rejected :(
+[mission_manager-5] [INFO] [1796506554.537933578] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796506554.538807957] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[mission_manager-5] [INFO] [1796506554.539047923] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796506554.540617263] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796506554.540667083] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796506554.542279520] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796506554.543666692] [ben.bt_task_navigator]: TaskNavigator: Received goal: 3 tasks
+[bt_navigator-16] [ERROR] [1796506554.543718641] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [INFO] [1796506554.543781407] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[bt_navigator-16] [WARN] [1796506554.543915497] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796506554.544443166] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796506554.545242709] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796506554.545892985] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [ERROR] [1796506555.046871919] [ben.bt_task_navigator_run_tasks_rclcpp_node]: IsPathValid service failed to validate path
+[ERROR] [rviz2-30]: process has died [pid 2420972, exit code -6, cmd '/opt/ros/rolling/lib/rviz2/rviz2 -d /home/roland/project11/worktrees/issue-project11-rolker-ben_project11-36/platforms_ws/install/ben_project11/share/ben_project11/config/ben.rviz --ros-args
+[mission_manager-5] [INFO] [1796506616.129207870] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796506616.130036673] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796506616.130120229] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796506616.130368686] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796506616.130954246] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796506616.131013286] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [WARN] [1796506616.131115071] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796506616.131627836] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796506616.132370487] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796506616.544382102] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[ERROR] [joy_to_helm-29]: process has died [pid 2420969, exit code -2, cmd '/home/roland/project11/rolling/core/install/joy_to_helm/lib/joy_to_helm/joy_to_helm --ros-args -r __node:=joy_to_helm -r __ns:=/ben -p use_sim_time:=False --params-file /home/roland/pr
+[ERROR] [command_bridge_sender-27]: process has died [pid 2420963, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_sender --ros-args -r __node:=command_bridge_sender -r __ns:=/ben -p use_sim_time:
+[ERROR] [asv_sim-23]: process has died [pid 2420955, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/asv_sim/lib/asv_sim/asv_sim --ros-args -r __node:=asv_sim -p use_sim_time:=False --params-file /home/roland/project11/worktrees/issue-proj
+[ERROR] [opennav_docking-20]: process has died [pid 2420950, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/opennav_docking/lib/opennav_docking/opennav_docking --ros-args --log-level info --ros-args -r __node:=docking_server -r __ns:=/ben -
+[ERROR] [collision_monitor-19]: process has died [pid 2420949, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/nav2_collision_monitor/lib/nav2_collision_monitor/collision_monitor --ros-args --log-level info --ros-args -r __node:=collision_mo
+[ERROR] [mbes_sim-24]: process has died [pid 2420956, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/mbes_sim/lib/mbes_sim/mbes_sim --ros-args -r __node:=mbes_sim -r __ns:=/ -p use_sim_time:=False --params-file /home/roland/project11/work
+[ERROR] [command_bridge_receiver-3]: process has died [pid 2420933, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_receiver --ros-args -r __node:=command_bridge_receiver -r __ns:=/ben -p use_sim_
+[ERROR] [waypoint_follower-17]: process has died [pid 2420947, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/nav2_waypoint_follower/lib/nav2_waypoint_follower/waypoint_follower --ros-args --log-level info --ros-args -r __node:=waypoint_fol
+[ERROR] [smoother_server-12]: process has died [pid 2420942, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/nav2_smoother/lib/nav2_smoother/smoother_server --ros-args --log-level info --ros-args -r __node:=smoother_server -r __ns:=/ben -p u
+[ERROR] [s57_grids_node-10]: process has died [pid 2420940, exit code -2, cmd '/home/roland/project11/rolling/core/install/s57_grids/lib/s57_grids/s57_grids_node --ros-args -r __node:=s57_grids -r __ns:=/ben/s57 -p use_sim_time:=False --params-file /home/rolan
+[bt_navigator-16] [WARN] [1796506618.053476012] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
