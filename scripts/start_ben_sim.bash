@@ -48,6 +48,12 @@
 #   one on another port. That is rare.
 # - The launch runs as a background job, so its stdin is /dev/null. Nothing
 #   in the sim reads stdin.
+# - Ctrl-C reaches launch twice: the terminal sends INT to the whole
+#   foreground process group, launch included, and this script forwards its
+#   own. Launch logs "user interrupted with ctrl-c (SIGINT) again, ignoring..."
+#   and shuts down once. Harmless; bash cannot tell a terminal INT from a
+#   kill -INT, and moving launch out of the terminal's process group would
+#   change how a hangup reaches it.
 
 set -u
 
