@@ -4,21 +4,25 @@ Launch files and configuration for BEN, the Bathymetric Explorer and Navigator.
 
 ## Running the ben sim (Rolling)
 
-The standalone sim runs on `rmw_cyclonedds_cpp`. From a shell with the Rolling
-chain sourced:
+The standalone sim runs on `rmw_cyclonedds_cpp`, local to this machine: Cyclone
+uses only the loopback interface, so nothing goes out on the LAN and no other
+host sees the sim. From a shell with the Rolling chain sourced:
 
 ```bash
 ros2 run ben_project11 start_ben_sim.bash [launch arguments]
 ```
 
 The script sets `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` and a
-`CYCLONEDDS_URI` with `<ParticipantIndex>none</ParticipantIndex>`, replacing
-an inherited one and naming it. The sim starts 32 processes, Cyclone's default
-cap per host, and `none` lifts the cap. The script then runs
+`CYCLONEDDS_URI`, replacing an inherited one and naming it. The URI sets two
+things:
+- `<NetworkInterface name="lo" multicast="true"/>` keeps Cyclone on loopback.
+  Linux delivers multicast on `lo`, but Cyclone uses it there only when told to.
+- `<ParticipantIndex>none</ParticipantIndex>` lifts Cyclone's default cap of 32
+  participants per host. The sim alone starts 32 processes. The script then runs
 `ros2 launch marine_simulation simulator_launch.py` with the arguments given.
 Ctrl-C stops the sim. The script's header lists the known limits:
 - `tmux kill-session` skips launch's orderly shutdown;
-- two sims on one `ROS_DOMAIN_ID` see each other, as on any DDS domain;
+- two sims on one `ROS_DOMAIN_ID` on this machine see each other;
 - with `net.core.rmem_max` under 8 MiB, every process logs Cyclone's
   `rmem_max` warning once. The sim works with 4 MiB.
 
@@ -35,8 +39,9 @@ unless that RMW is `rmw_cyclonedds_cpp`.
 ## Joining the sim from other shells (CAMP, ros2 CLI, rviz)
 
 The sim's own CAMP is started inside the launch and needs nothing. A CAMP,
-`ros2` command or rviz started in another shell must use the same RMW and the
-same `ROS_DOMAIN_ID` as the sim. Opt that shell in with:
+`ros2` command or rviz started in another shell must run on this machine and
+use the same RMW, URI and `ROS_DOMAIN_ID` as the sim. Another host cannot join
+the sim. Opt that shell in with:
 
 ```bash
 source "$(ros2 pkg prefix ben_project11)/lib/ben_project11/ben_sim_env.bash"
@@ -44,8 +49,8 @@ ros2 node list    # shows the /ben/... nodes
 ```
 
 The script exports `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` and the sim's
-`CYCLONEDDS_URI`, so the shell's processes are not refused past the
-participant cap. It names an inherited `CYCLONEDDS_URI` it replaces, and it
+`CYCLONEDDS_URI`, so the shell's processes use loopback too and are not
+refused past the participant cap. It names an inherited `CYCLONEDDS_URI` it replaces, and it
 stops a `ros2` daemon that may have been started under another RMW. A shell
 left on Fast DDS sees nothing of the sim. Nothing goes in `~/.bashrc`: each
 shell opts in.

@@ -35,8 +35,8 @@ What is checked:
 - the sim's scripts (start_ben_sim.bash, ben_sim_env.bash) are installed
   to lib/ben_project11, parse (bash -n), and ben_sim_env.bash refuses to
   run unsourced and, sourced, sets the RMW and replaces an inherited
-  CYCLONEDDS_URI with the sim's, naming it; both scripts carry the same
-  CYCLONEDDS_URI;
+  CYCLONEDDS_URI with the sim's (loopback only, ParticipantIndex none),
+  naming it; both scripts carry the same CYCLONEDDS_URI;
 - start_ben_sim.bash against a stub ros2: a missing package exits 2 before
   any launch; the launch gets RMW_IMPLEMENTATION=rmw_cyclonedds_cpp and the
   sim's CYCLONEDDS_URI, an inherited one replaced and named; signals are
@@ -447,8 +447,10 @@ def test_ben_sim_env_refuses_to_run_unsourced():
     assert 'source this file' in result.stderr
 
 
-SIM_URI = ('<CycloneDDS><Domain><Discovery><ParticipantIndex>none</ParticipantIndex>'
-           '</Discovery></Domain></CycloneDDS>')
+SIM_URI = ('<CycloneDDS><Domain><General><Interfaces>'
+           '<NetworkInterface name="lo" multicast="true"/></Interfaces></General>'
+           '<Discovery><ParticipantIndex>none</ParticipantIndex></Discovery>'
+           '</Domain></CycloneDDS>')
 
 
 def test_both_scripts_carry_the_same_cyclonedds_uri():

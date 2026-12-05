@@ -21,12 +21,19 @@
 # (ben_project11#36, rolker/s57_tools#70). On Cyclone every grid arrived in
 # every run of #36.
 #
-# The configuration: <ParticipantIndex>none</ParticipantIndex>. Cyclone's
-# default caps a host at 32 participants per domain; the sim starts 32
-# processes, and a joining CAMP or ros2 CLI passes the cap ("Failed to
-# find a free participant index"). none lifts it (rmw_cyclonedds#458).
-# Cyclone discovers by UDP multicast on the default interface, as Fast DDS
-# does: two sims on one ROS_DOMAIN_ID see each other.
+# The configuration (BEN_SIM_CYCLONEDDS_URI):
+# - <NetworkInterface name="lo" multicast="true"/>: the sim is local to
+#   this machine. Cyclone uses only the loopback interface, so nothing,
+#   the chart grids included, goes out on the LAN, and no other host sees
+#   the sim (owner's decision, ben_project11#36). Linux delivers multicast
+#   on lo, but lo has no MULTICAST flag, so Cyclone must be told to use it;
+#   discovery then works by multicast between this machine's processes.
+#   CAMP, rviz and the ros2 CLI must run on this machine too.
+# - <ParticipantIndex>none</ParticipantIndex>: Cyclone's default caps a
+#   host at 32 participants per domain; the sim starts 32 processes, and a
+#   joining CAMP or ros2 CLI passes the cap ("Failed to find a free
+#   participant index"). none lifts it (rmw_cyclonedds#458).
+# Two sims on one ROS_DOMAIN_ID on this machine see each other.
 #
 # Running `ros2 launch marine_simulation simulator_launch.py` directly is the
 # opt-out: whatever RMW the shell has (Fast DDS by default, where Nav2
@@ -58,7 +65,7 @@ set -u
 ME=start_ben_sim
 RMW=rmw_cyclonedds_cpp
 # Keep in step with ben_sim_env.bash.
-BEN_SIM_CYCLONEDDS_URI='<CycloneDDS><Domain><Discovery><ParticipantIndex>none</ParticipantIndex></Discovery></Domain></CycloneDDS>'
+BEN_SIM_CYCLONEDDS_URI='<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="lo" multicast="true"/></Interfaces></General><Discovery><ParticipantIndex>none</ParticipantIndex></Discovery></Domain></CycloneDDS>'
 
 say() { echo "$ME: $*"; }
 err() { echo "$ME: $*" >&2; }
