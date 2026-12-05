@@ -460,3 +460,22 @@ Specialists: static (bash -n clean; colcon test 109 passed, 0 failures; shellche
 - Race reproduction, the reviewer's method: a stub `ros2` whose `launch` is `exec sleep 30`; the signal sent to the script 0 to 0.3 ms after it prints its join line; lost = the script still running 3 s later. Before (43343a3's script): TERM 1/400, 0/400, 3/1000, 0/1000 (4 of 2800); INT 3/400, 31/400, 17/400, 22/400 (73 of 1600). First attempt (marker plus an EXIT trap): TERM 12/1000 and 7/400 lost, INT 2/400. Final (65777e8): TERM 0/1000, INT 0/1000 and 0/400, HUP 0/400. No marker directory and no `sleep 30` left after the runs.
 - `colcon test --packages-select ben_project11 --parallel-workers 4`: 127 tests, 0 errors, 0 failures, 0 skipped, 4 consecutive runs.
 - No sim run. No processes left; no untracked `review-*` files; scratch files removed; nothing pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-05 18:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-36 at `02688c5`
+**Base**: origin/rolling
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: the round-2 findings (Local Review at `53de499`) and the fix diff `43343a3..02688c5`. Cross-model: skipped (round-3 convergence check, per handoff). Static: `bash -n` clean on both scripts; shellcheck not installed; `test.sh --packages-select ben_project11 --parallel-workers 4`: 127 tests, 0 errors, 0 failures. Governance: no concerns (Cyclone and loopback-only are owner checkpoints). Plan drift: none; the two steps beyond the host's spec (no EXIT trap; INT sent as TERM until the job execs) are fixes for loss paths the implementation measured, inside the round-2 must-fix. Adversarial (lead, inline, not a fresh subagent): read the signal paths. A TERM that reaches the job before its `trap -` runs the inherited `on_signal` there (launch_pid is empty in the job), which writes the marker, so the job exits at the check. INT is sent as TERM only while `/proc/<job>/cmdline` equals the script's. Every exit path goes through `end()` except the mktemp failure, which has no directory to remove. The wait loop is unchanged. Race check with the reviewer's method (stub `ros2 launch` = `exec sleep 30`, signal sent right after the join line): TERM 0/300 lost (143 every time), INT 0/300 (130 x281, 143 x19), HUP 0/200 (143 x199, 129 x1, the HUP that came before `launching=1`). No marker directory and no `sleep 30` was left. Normal start, launch status 5, forwarding to a running launch (status 7) and the pre-launch statuses 130/143/129 are all covered by passing tests. `rmw_warning` parse: probed 14 more URIs. It fails safe: a fragment without a root, a list, a NUL, `id="ANY"`, `id="00"`, an autodetermine entry, a name with a space, and a specific Domain adding eth0 all warn. Leading whitespace, an XML declaration and an internal entity that expands to lo stay silent, which is correct. Nothing it does not understand passes silently.
+
+All 5 round-2 items are addressed as the Implementation entry 02688c5 says.
+
+### Findings
+- [ ] (suggestion) The header says a signal during the job's start ends it with 130 for INT, but INT is forwarded as TERM while the job is still bash, which can end it with 143 first (19 of 300 here; the held-signal test already accepts {130, 143}). Say "130 for INT, or 143 when the forwarded TERM ends the job first" — `scripts/start_ben_sim.bash:17-19`
