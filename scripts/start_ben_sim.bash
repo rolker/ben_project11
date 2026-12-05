@@ -15,7 +15,8 @@
 #      the one already there; exits 3 if 7447 is held by anything else;
 #   5. runs `ros2 launch marine_simulation simulator_launch.py "$@"` in the
 #      background, forwards INT and TERM to it, and HUP as TERM (launch has
-#      no SIGHUP handler), and exits with its status;
+#      no SIGHUP handler), and exits with its status. A signal that arrives
+#      before the launch starts ends the script (130, 143, 129);
 #   6. on exit, stops a router it started (INT to its process group, then
 #      KILL after 5 s). A router it reused is left running: it belongs to
 #      whoever started it.
@@ -112,6 +113,26 @@ stop_router() {
 }
 trap stop_router EXIT
 
+# Signals: before the launch starts, end the script (the EXIT trap stops a
+# router it started); while it is being started, hold the signal and forward
+# it once its pid is known; after, forward it. Installed before any child
+# starts, so no signal finds the default disposition.
+launch_pid=""
+launching=""
+pending=""
+on_signal() {   # $1: the signal to forward; $2: the exit status before the launch
+  if [ -n "$launch_pid" ]; then
+    kill "-$1" "$launch_pid" 2>/dev/null
+  elif [ -n "$launching" ]; then
+    pending=$1
+  else
+    exit "$2"
+  fi
+}
+trap 'on_signal INT 130' INT
+trap 'on_signal TERM 143' TERM
+trap 'on_signal TERM 129' HUP
+
 # Reuse the router on $PORT if it is rmw_zenohd; return 1 if nothing listens.
 reuse_router() {
   listening || return 1
@@ -176,15 +197,13 @@ if ! reuse_router; then
   fi
 fi
 
-# 5. The sim, in the background, with signals forwarded
+# 5. The sim, in the background, with signals forwarded (see on_signal)
 # INT and QUIT restored as for the router: the launch's nodes inherit them,
 # so rclpy nodes get their KeyboardInterrupt on shutdown.
+launching=1
 ( trap - INT QUIT; exec ros2 launch marine_simulation simulator_launch.py "$@" ) &
 launch_pid=$!
-forward() { kill "-$1" "$launch_pid" 2>/dev/null; }
-trap 'forward INT' INT
-trap 'forward TERM' TERM
-trap 'forward TERM' HUP
+[ -n "$pending" ] && kill "-$pending" "$launch_pid" 2>/dev/null
 
 status=0
 while :; do

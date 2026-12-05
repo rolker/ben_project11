@@ -449,6 +449,13 @@ case "$1" in
   pkg) echo "$STUB_DIR/prefix" ;;
   launch)
     grep SigIgn /proc/self/status > "$STUB_DIR/launch_sigign"
+    if [ -n "${STUB_LAUNCH_WAITS:-}" ]; then
+      # Record the first signal and exit 7, as launch exits on its own.
+      trap 'echo INT > "$STUB_DIR/launch_got"; exit 7' INT
+      trap 'echo TERM > "$STUB_DIR/launch_got"; exit 7' TERM
+      echo $$ > "$STUB_DIR/launch_ready"
+      while :; do sleep 0.1; done
+    fi
     exit "${STUB_LAUNCH_STATUS:-0}" ;;
 esac
 """
@@ -552,7 +559,22 @@ def test_start_ben_sim_stops_its_router_on_a_signal_during_the_wait(tmp_path, si
     wait_for(tmp_path / 'router_pid')
     process.send_signal(signum)
     _, stderr = process.communicate(timeout=20)
-    assert process.returncode != 0, stderr
+    # 128 + the signal, from the trap: not the 10 s timeout's 3.
+    assert process.returncode == 128 + signum, stderr
+    assert 'did not listen' not in stderr
+    assert_router_stopped(tmp_path)
+
+
+@pytest.mark.parametrize('signum, forwarded', [
+    (signal.SIGINT, 'INT'), (signal.SIGTERM, 'TERM'), (signal.SIGHUP, 'TERM')])
+def test_start_ben_sim_forwards_signals_to_the_launch(tmp_path, signum, forwarded):
+    process = start_ben_sim(stub_environment(
+        tmp_path, STUB_ROUTER_LISTENS='1', STUB_LAUNCH_WAITS='1'))
+    wait_for(tmp_path / 'launch_ready')
+    process.send_signal(signum)
+    _, stderr = process.communicate(timeout=20)
+    assert (tmp_path / 'launch_got').read_text().strip() == forwarded
+    assert process.returncode == 7, stderr   # the launch's own status
     assert_router_stopped(tmp_path)
 
 
