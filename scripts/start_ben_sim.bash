@@ -4,7 +4,8 @@
 #   ros2 run ben_project11 start_ben_sim.bash [launch arguments]
 #
 # Run it from a shell with the Rolling chain sourced. It:
-#   1. checks that rmw_zenoh_cpp and marine_simulation are installed (exit 2);
+#   1. checks that rmw_zenoh_cpp and marine_simulation are installed, and
+#      that ss (iproute2) is on PATH (exit 2);
 #   2. exports RMW_IMPLEMENTATION=rmw_zenoh_cpp and unsets inherited
 #      ZENOH_CONFIG_OVERRIDE, ZENOH_SESSION_CONFIG_URI and
 #      ZENOH_ROUTER_CONFIG_URI, so the installed default configs hold
@@ -55,7 +56,11 @@ PORT=7447
 say() { echo "$ME: $*"; }
 err() { echo "$ME: $*" >&2; }
 
-# 1. Required packages
+# 1. Required packages and tools
+if ! command -v ss >/dev/null 2>&1; then
+  err "ss not found: install iproute2"
+  exit 2
+fi
 for package in rmw_zenoh_cpp marine_simulation; do
   if ! ros2 pkg prefix "$package" >/dev/null 2>&1; then
     err "package $package not found: source the Rolling chain (and install ros-\$ROS_DISTRO-rmw-zenoh-cpp)"
@@ -143,6 +148,10 @@ if ! reuse_router; then
   # so the pid is the router's own.
   setsid "$ZENOHD" > "$router_log" 2>&1 < /dev/null &
   started=$!
+  # setsid in a child that is not a group leader calls setsid() and execs:
+  # the pid is the new process group's id. Set now, so that any exit from
+  # here on (timeout, signal) stops it.
+  router_pgid=$started
   for _ in $(seq 20); do
     listening && break
     kill -0 "$started" 2>/dev/null || break   # lost a race for the port, or failed
@@ -155,10 +164,11 @@ if ! reuse_router; then
   fi
   pid=$(listener_pid)
   if [ -n "$pid" ] && [ "$pid" = "$started" ]; then
-    router_pgid=$(ps -o pgid= -p "$pid" | tr -d ' ')
     say "router: started rmw_zenohd pid $pid pgid $router_pgid (log $router_log)"
   else
     # Another start won the port (ours exits with "Address already in use").
+    # That router is not ours to stop.
+    router_pgid=""
     kill -0 "$started" 2>/dev/null && kill -INT "$started" 2>/dev/null
     reuse_router || { err "router vanished from $PORT"; exit 3; }
   fi

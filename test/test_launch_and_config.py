@@ -43,8 +43,11 @@ ROS 2.
 import ast
 import os
 import pathlib
+import shutil
+import signal
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
@@ -434,6 +437,123 @@ def test_ben_sim_env_sets_the_rmw_when_sourced(tmp_path):
         ['bash', '-c', f'source "{path}" && echo "rmw=$RMW_IMPLEMENTATION"'],
         capture_output=True, text=True, env=environment, check=True)
     assert 'rmw=rmw_zenoh_cpp' in result.stdout
+
+
+# start_ben_sim.bash against stub children (ben_project11#35). Stubs on PATH
+# stand in for ros2, ss and the router: nothing binds 7447 and no ROS
+# process starts. The stub ss reports a listener only once the stub router
+# has written the `listening` file, with the router's pid.
+
+STUB_ROS2 = """#!/bin/bash
+case "$1" in
+  pkg) echo "$STUB_DIR/prefix" ;;
+  launch)
+    grep SigIgn /proc/$$/status > "$STUB_DIR/launch_sigign"
+    exit "${STUB_LAUNCH_STATUS:-0}" ;;
+esac
+"""
+
+STUB_SS = """#!/bin/bash
+[ -f "$STUB_DIR/listening" ] || exit 0
+pid=$(cat "$STUB_DIR/listening")
+case "$1" in
+  *p*) echo "LISTEN 0 128 0.0.0.0:7447 0.0.0.0:* users:((\"rmw_zenohd\",pid=$pid,fd=3))" ;;
+  *) echo "LISTEN 0 128 0.0.0.0:7447 0.0.0.0:*" ;;
+esac
+"""
+
+STUB_ROUTER = """#!/bin/bash
+echo $$ > "$STUB_DIR/router_pid"
+grep SigIgn /proc/$$/status > "$STUB_DIR/router_sigign"
+[ -n "${STUB_ROUTER_LISTENS:-}" ] && echo $$ > "$STUB_DIR/listening"
+exec sleep 60
+"""
+
+
+def write_stub(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    path.chmod(0o755)
+
+
+def stub_environment(tmp_path, with_ss=True, **extra):
+    bin_dir = tmp_path / 'bin'
+    write_stub(bin_dir / 'ros2', STUB_ROS2)
+    write_stub(tmp_path / 'prefix' / 'lib' / 'rmw_zenoh_cpp' / 'rmw_zenohd', STUB_ROUTER)
+    if with_ss:
+        write_stub(bin_dir / 'ss', STUB_SS)
+        path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+    else:
+        # Only the tools the script needs before its ss check: no ss.
+        for tool in ['bash', 'env', 'grep', 'cat']:
+            (bin_dir / tool).symlink_to(shutil.which(tool))
+        path = str(bin_dir)
+    return dict(os.environ, PATH=path, STUB_DIR=str(tmp_path),
+                ROS_LOG_DIR=str(tmp_path / 'log'), **extra)
+
+
+def start_ben_sim(environment):
+    # SIGINT and SIGQUIT at their defaults, whatever the test runner set.
+    def defaults():
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        signal.signal(signal.SIGQUIT, signal.SIG_DFL)
+    return subprocess.Popen(
+        ['bash', str(PREFIX / 'lib' / PACKAGE / 'start_ben_sim.bash')],
+        env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, preexec_fn=defaults)
+
+
+def alive(pid):
+    # A zombie counts as stopped: once the script exits, its children are
+    # reaped by whoever adopts them, a moment later.
+    try:
+        stat = pathlib.Path(f'/proc/{pid}/stat').read_text()
+    except FileNotFoundError:
+        return False
+    return stat.rsplit(')', 1)[1].split()[0] != 'Z'
+
+
+def wait_for(path, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    while not path.exists() or not path.read_text().strip():
+        assert time.monotonic() < deadline, f'{path} not written'
+        time.sleep(0.05)
+    return path.read_text().strip()
+
+
+def assert_router_stopped(tmp_path):
+    pid = int(wait_for(tmp_path / 'router_pid'))
+    try:
+        assert not alive(pid), f'router {pid} left running'
+    finally:
+        if alive(pid):
+            os.kill(pid, signal.SIGKILL)
+
+
+def test_start_ben_sim_needs_ss(tmp_path):
+    process = start_ben_sim(stub_environment(tmp_path, with_ss=False))
+    _, stderr = process.communicate(timeout=30)
+    assert process.returncode == 2, stderr
+    assert 'ss not found' in stderr
+    assert not (tmp_path / 'router_pid').exists()
+
+
+def test_start_ben_sim_stops_its_router_after_the_timeout(tmp_path):
+    process = start_ben_sim(stub_environment(tmp_path))
+    _, stderr = process.communicate(timeout=30)
+    assert process.returncode == 3, stderr
+    assert 'did not listen on 7447 within 10 s' in stderr
+    assert_router_stopped(tmp_path)
+
+
+@pytest.mark.parametrize('signum', [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+def test_start_ben_sim_stops_its_router_on_a_signal_during_the_wait(tmp_path, signum):
+    process = start_ben_sim(stub_environment(tmp_path))
+    wait_for(tmp_path / 'router_pid')
+    process.send_signal(signum)
+    _, stderr = process.communicate(timeout=20)
+    assert process.returncode != 0, stderr
+    assert_router_stopped(tmp_path)
 
 
 # The RMW warning of ben_core_launch.py (ben_project11#35)
