@@ -15,24 +15,30 @@ ros2 run ben_project11 start_ben_sim.bash [launch arguments]
 The script sets `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` and a
 `CYCLONEDDS_URI`, replacing an inherited one and naming it. The URI sets two
 things:
+
 - `<NetworkInterface name="lo" multicast="true"/>` keeps Cyclone on loopback.
   Linux delivers multicast on `lo`, but Cyclone uses it there only when told to.
 - `<ParticipantIndex>none</ParticipantIndex>` lifts the cap of 32 participants
   per host that comes from the configuration `rmw_cyclonedds_cpp` generates
-  (`ParticipantIndex auto`, `MaxAutoParticipantIndex 32`). The sim alone starts 32 processes.
+  (`ParticipantIndex auto`, `MaxAutoParticipantIndex 32`). The sim alone
+  starts 32 processes.
+
 The script also sets `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET` and unsets
 `ROS_STATIC_PEERS`, naming an inherited value it replaces: `rmw_cyclonedds_cpp`
 applies them before the URI, and an inherited `OFF` or `LOCALHOST` breaks
 discovery with it. `SUBNET` stays on loopback here, as the URI allows only `lo`.
-The script then runs
-`ros2 launch marine_simulation simulator_launch.py` with the arguments given.
-Ctrl-C stops the sim. The script's header lists the known limits:
+
+The script then runs `ros2 launch marine_simulation simulator_launch.py` with
+the arguments given. Ctrl-C stops the sim. The script's header lists the known
+limits:
+
 - `tmux kill-session` skips launch's orderly shutdown;
 - two sims on one `ROS_DOMAIN_ID` on this machine see each other;
 - with `net.core.rmem_max` under 8 MiB, every process logs Cyclone's
   `rmem_max` warning once. The sim works with 4 MiB.
 
 Why not the others:
+
 - On Fast DDS, Nav2 bringup stalls (ben_project11#35).
 - On `rmw_zenoh_cpp` 0.14.2 with its default config, the chart grids (87 to
   251 MB) can be lost on a loaded machine, and the costmaps never become
