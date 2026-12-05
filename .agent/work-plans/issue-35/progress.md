@@ -765,3 +765,22 @@ So mission completion fails on both RMWs, for different reasons. It is not shown
 **Decided-by**: owner ("Accept; mission is a new issue"): #35's scope is the bringup stall, fixed (zenoh_script 20/20). Acceptance item 2 (a mission by hand to the end of the line) moves to a new ben_project11 issue with both failures (s57 get_datasets client not ready -> costmap timeout 107; 0-pose plan 103) and the NavigatorMutex error. Review and publish Stage 2. (phase-failed has no reduced-scope answer, friction 33: the implementer appends a complete entry recording this.)
 **After**: phase-failed
 **Decision**: retry
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 19:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aeead7faa9d9544de, resume 3 of 3, the last)
+**Scope**: closes Stage 2 after the owner's decision in Checkpoint 9b56497 ("Accept; mission is a new issue"). This entry changes no code; it records the decision on the partial entry e36fffd.
+
+- **#35's scope is the bringup stall.** It is fixed by running the ben sim on rmw_zenoh_cpp through `start_ben_sim.bash`:
+  - `zenoh_script` passed 20/20 on Rolling, with 0 stalls, 0 keyexpr errors and 0 aborts before SIGINT (results in `results/stage2/`);
+  - acceptance item 3 passed: signal handling, router lifetime, and tmux kill-session at 20.7 s;
+  - acceptance item 4 passed: the boat path (`is_simulator:=false`) logs no warning and is otherwise unchanged.
+  - Commits: 6cabced, 3e9d5c7, 6eb1aa1 and 8ee6bd9.
+- **Acceptance item 2 (a mission by hand to the end of the line) is moved out of #35** to a new ben_project11 issue, by the owner's decision. The coordinator is opening that issue. It carries:
+  - the s57 `get_datasets` client stuck at not-ready, which led to the costmap timeout (error 107);
+  - the 0-pose plan (error 103);
+  - the failed Fast DDS comparison run;
+  - the NavigatorMutex error.
+- Next: review and publish Stage 2. Nothing is pushed.
