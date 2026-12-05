@@ -66,7 +66,9 @@ ros2 node list    # shows the /ben/... nodes
 The script exports `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` and the sim's
 `CYCLONEDDS_URI`, so the shell's processes use loopback too and are not
 refused past the participant cap. It sets the discovery range and static peers
-as the start script does. It names each inherited value it replaces, and it
+as the start script does. It names each inherited value it replaces or drops
+(an RMW other than Cyclone, a different URI, a discovery range other than
+`SUBNET`, static peers), and it
 stops a `ros2` daemon that may have been started under another RMW. A shell
 left on Fast DDS sees nothing of the sim. Nothing goes in `~/.bashrc`: each
 shell opts in.

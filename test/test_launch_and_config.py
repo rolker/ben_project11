@@ -41,7 +41,7 @@ What is checked:
   to lib/ben_project11, parse (bash -n), and ben_sim_env.bash refuses to
   run unsourced and, sourced, sets the RMW and replaces an inherited
   CYCLONEDDS_URI with the sim's (loopback only, ParticipantIndex none),
-  naming it; both scripts carry the same CYCLONEDDS_URI; both scripts set
+  naming both; both scripts carry the same CYCLONEDDS_URI; both scripts set
   ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET and unset ROS_STATIC_PEERS, naming
   an inherited OFF, LOCALHOST or peer list, and not an unset, empty or
   SUBNET one;
@@ -511,6 +511,7 @@ def test_ben_sim_env_sets_the_rmw_when_sourced(tmp_path):
     assert 'rmw=rmw_cyclonedds_cpp' in result.stdout
     assert f'uri={SIM_URI}' in result.stdout
     assert 'replacing inherited CYCLONEDDS_URI=/stub/uri.xml' in result.stderr
+    assert 'replacing inherited RMW_IMPLEMENTATION=rmw_fastrtps_cpp' in result.stderr
 
 
 # Inherited discovery settings: rmw_cyclonedds_cpp applies them before

@@ -7,7 +7,8 @@
 # shell that starts CAMP, the ros2 CLI or rviz separately must use the same
 # RMW and the same ROS_DOMAIN_ID as the sim; a shell left on Fast DDS sees
 # nothing. This file:
-#   - exports RMW_IMPLEMENTATION=rmw_cyclonedds_cpp;
+#   - exports RMW_IMPLEMENTATION=rmw_cyclonedds_cpp, naming an inherited
+#     other RMW it replaces;
 #   - exports the sim's CYCLONEDDS_URI (loopback only, as the sim is local
 #     to this machine; ParticipantIndex none, so this shell's processes are
 #     not refused past the 32-participant cap of the configuration
@@ -27,6 +28,9 @@ if ! (return 0 2>/dev/null); then
   exit 1
 fi
 
+if [ -n "${RMW_IMPLEMENTATION:-}" ] && [ "$RMW_IMPLEMENTATION" != rmw_cyclonedds_cpp ]; then
+  echo "ben_sim_env: replacing inherited RMW_IMPLEMENTATION=$RMW_IMPLEMENTATION" >&2
+fi
 export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 # Keep in step with start_ben_sim.bash.
 __ben_sim_uri='<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="lo" multicast="true"/></Interfaces></General><Discovery><ParticipantIndex>none</ParticipantIndex></Discovery></Domain></CycloneDDS>'
