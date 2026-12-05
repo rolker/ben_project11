@@ -58,3 +58,23 @@ issue: 36
 **Decided-by**: host (orchestrator: the three Actions are approach, folded into the plan: stage the work with repeat runs; reproduce the s57 "not ready" with simultaneous and delayed clients; done = repeated line-mission completions with logs under results/. Agents command the mission through the same ROS interface CAMP uses; the owner's own CAMP run is the final acceptance and the default-branch gate.)
 **After**: issue-actions
 **Decision**: proceed
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-05 04:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-36/plan.md` at `fe1f9c5`
+
+The work runs in three stages.
+
+- **Stage 1** runs in this worktree, on a `-j 4` overlay build. It makes at least 5 sequential runs, each a CAMP-path line mission through `start_ben_sim.bash` on a private domain, with the shared router on 7447. Each run records:
+  - the outcome and the error codes;
+  - the s57 client's counts (pruned and not ready) and a fresh client's reply;
+  - the plan pose counts against the local costmap window, from a narrow bag;
+  - the NavigatorMutex lines, set next to the preempt and goal lines.
+- **Also in Stage 1:** a client probe, simultaneous and delayed, on Zenoh and on Fast DDS. It separates s57_layer from rmw_zenoh.
+- **An owner checkpoint** follows Stage 1.
+- **Stage 2:** one fix per owning repo, in a package worktree on that repo's `rolling`, with a test, linked from #36.
+- **Stage 3:** at least 9 of 10 completions, with the results under `results/`.
+
+The s57 client is in rolker/s57_tools, not unh_marine_navigation. NavigatorMutex is logged by Nav2's NavigatorMuxer in bt_task_navigator. The likely cause is a same-navigator preempt, which is recorded only.
