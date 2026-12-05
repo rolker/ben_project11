@@ -873,3 +873,11 @@ No open findings. Round 1 (1 must-fix, 4 suggestions) was fixed; round 2 approve
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 20:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner ("Merge now (Recommended)"); CI jazzy pending at merge (ci_wait=never)
+**After**: merge
+**Decision**: merge
