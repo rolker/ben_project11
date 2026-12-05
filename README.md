@@ -17,8 +17,9 @@ The script sets `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` and a
 things:
 - `<NetworkInterface name="lo" multicast="true"/>` keeps Cyclone on loopback.
   Linux delivers multicast on `lo`, but Cyclone uses it there only when told to.
-- `<ParticipantIndex>none</ParticipantIndex>` lifts Cyclone's default cap of 32
-  participants per host. The sim alone starts 32 processes.
+- `<ParticipantIndex>none</ParticipantIndex>` lifts the cap of 32 participants
+  per host that comes from the configuration `rmw_cyclonedds_cpp` generates
+  (`ParticipantIndex auto`, `MaxAutoParticipantIndex 32`). The sim alone starts 32 processes.
 The script also sets `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET` and unsets
 `ROS_STATIC_PEERS`, naming an inherited value it replaces: `rmw_cyclonedds_cpp`
 applies them before the URI, and an inherited `OFF` or `LOCALHOST` breaks

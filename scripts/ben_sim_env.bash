@@ -10,8 +10,9 @@
 #   - exports RMW_IMPLEMENTATION=rmw_cyclonedds_cpp;
 #   - exports the sim's CYCLONEDDS_URI (loopback only, as the sim is local
 #     to this machine; ParticipantIndex none, so this shell's processes are
-#     not refused past Cyclone's 32-participant cap), replacing an inherited
-#     one and naming it, as start_ben_sim.bash does;
+#     not refused past the 32-participant cap of the configuration
+#     rmw_cyclonedds_cpp generates), replacing an inherited one and naming
+#     it, as start_ben_sim.bash does;
 #   - exports ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET and unsets
 #     ROS_STATIC_PEERS, naming each inherited value it replaces or drops, as
 #     start_ben_sim.bash does (its header says why: rmw_cyclonedds_cpp applies

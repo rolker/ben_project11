@@ -31,10 +31,12 @@
 #   on lo, but lo has no MULTICAST flag, so Cyclone must be told to use it;
 #   discovery then works by multicast between this machine's processes.
 #   CAMP, rviz and the ros2 CLI must run on this machine too.
-# - <ParticipantIndex>none</ParticipantIndex>: Cyclone's default caps a
-#   host at 32 participants per domain; the sim starts 32 processes, and a
-#   joining CAMP or ros2 CLI passes the cap ("Failed to find a free
-#   participant index"). none lifts it (rmw_cyclonedds#458).
+# - <ParticipantIndex>none</ParticipantIndex>: the configuration
+#   rmw_cyclonedds_cpp generates (ParticipantIndex auto,
+#   MaxAutoParticipantIndex 32) caps a host at 32 participants per domain;
+#   the sim starts 32 processes, and a joining CAMP or ros2 CLI passes the
+#   cap ("Failed to find a free participant index"). none lifts it
+#   (rmw_cyclonedds#458).
 # Two sims on one ROS_DOMAIN_ID on this machine see each other.
 #
 # Discovery range: rmw_cyclonedds_cpp turns ROS_AUTOMATIC_DISCOVERY_RANGE and
