@@ -184,3 +184,11 @@ All four findings are resolved. The plan is ready for Stage 1, with the debug lo
 ### Recommended Actions
 
 - [ ] Turn on `rmw_zenoh_cpp:=debug` for the controller_server in every Stage 1 run, not only in stuck ones.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-05 04:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner (Q1 "No, fixable here (Recommended)": a NavigatorMutex fix in TaskNavigator does not touch the deferred CAMP->mission_manager path and is a candidate at the Stage 1 checkpoint. Q2 "10 of 10 (Recommended)": Stage 3 acceptance is 10 of 10.) Plus host: Plan Review a47b158 ready; its one fix applies in implementation without re-review: controller_server runs with --log-level rmw_zenoh_cpp:=debug in every Stage 1 run.
+**After**: plan
+**Decision**: proceed
