@@ -1,0 +1,42 @@
+[mission_manager-5] [INFO] [1796507890.176208164] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796507890.209143859] [ben.mission_manager]: Goal rejected :(
+[mission_manager-5] [INFO] [1796507901.277100272] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796507901.277974764] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[mission_manager-5] [INFO] [1796507901.278178359] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796507901.279163595] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796507901.279185241] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796507901.281106802] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796507901.282336924] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[bt_navigator-16] [INFO] [1796507901.282379661] [ben.bt_task_navigator]: TaskNavigator: Received goal: 3 tasks
+[bt_navigator-16] [ERROR] [1796507901.282445829] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796507901.282933594] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796507901.283691285] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796507901.285027232] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796507901.780010835] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[bt_navigator-16] [ERROR] [1796507902.284880241] [ben.bt_task_navigator_run_tasks_rclcpp_node]: IsPathValid service failed to validate path
+[ERROR] [rviz2-30]: process has died [pid 3000631, exit code -6, cmd '/opt/ros/rolling/lib/rviz2/rviz2 -d /home/roland/project11/worktrees/issue-project11-rolker-ben_project11-36/platforms_ws/install/ben_project11/share/ben_project11/config/ben.rviz --ros-args
+[mission_manager-5] [INFO] [1796507958.524862141] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796507958.525415818] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796507958.525490202] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796507958.525746275] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796507958.526077293] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796507958.526112991] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [WARN] [1796507958.526307062] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796507958.526835610] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796507958.527414685] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796507958.781131176] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[ERROR] [joy_to_helm-29]: process has died [pid 3000598, exit code -2, cmd '/home/roland/project11/rolling/core/install/joy_to_helm/lib/joy_to_helm/joy_to_helm --ros-args -r __node:=joy_to_helm -r __ns:=/ben -p use_sim_time:=False --params-file /home/roland/pr
+[ERROR] [command_bridge_sender-27]: process has died [pid 3000579, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_sender --ros-args -r __node:=command_bridge_sender -r __ns:=/ben -p use_sim_time:
+[ERROR] [asv_sim-23]: process has died [pid 3000539, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/asv_sim/lib/asv_sim/asv_sim --ros-args -r __node:=asv_sim -p use_sim_time:=False --params-file /home/roland/project11/worktrees/issue-proj
+[ERROR] [command_bridge_receiver-3]: process has died [pid 3000507, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_receiver --ros-args -r __node:=command_bridge_receiver -r __ns:=/ben -p use_sim_
+[ERROR] [opennav_docking-20]: process has died [pid 3000534, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/opennav_docking/lib/opennav_docking/opennav_docking --ros-args --log-level info --ros-args -r __node:=docking_server -r __ns:=/ben -
+[ERROR] [mbes_sim-24]: process has died [pid 3000542, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/mbes_sim/lib/mbes_sim/mbes_sim --ros-args -r __node:=mbes_sim -r __ns:=/ -p use_sim_time:=False --params-file /home/roland/project11/work
+[ERROR] [collision_monitor-19]: process has died [pid 3000527, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/nav2_collision_monitor/lib/nav2_collision_monitor/collision_monitor --ros-args --log-level info --ros-args -r __node:=collision_mo
+[ERROR] [velocity_smoother-18]: process has died [pid 3000526, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/nav2_velocity_smoother/lib/nav2_velocity_smoother/velocity_smoother --ros-args --log-level info --ros-args -r __node:=velocity_smo
+[ERROR] [waypoint_follower-17]: process has died [pid 3000525, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/nav2_waypoint_follower/lib/nav2_waypoint_follower/waypoint_follower --ros-args --log-level info --ros-args -r __node:=waypoint_fol
+[ERROR] [manda_coverage_action_server-15]: process has died [pid 3000522, exit code -2, cmd '/home/roland/project11/rolling/core/install/manda_coverage/lib/manda_coverage/manda_coverage_action_server --ros-args --log-level info --ros-args -r __node:=manda_cove
+[ERROR] [smoother_server-12]: process has died [pid 3000519, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/nav2_smoother/lib/nav2_smoother/smoother_server --ros-args --log-level info --ros-args -r __node:=smoother_server -r __ns:=/ben -p u
+[ERROR] [mission_manager-5]: process has died [pid 3000510, exit code -2, cmd '/home/roland/project11/rolling/core/install/mission_manager/lib/mission_manager/mission_manager --ros-args -r __node:=mission_manager -r __ns:=/ben -p use_sim_time:=False --params-f
+[ERROR] [s57_grids_node-10]: process has died [pid 3000515, exit code -2, cmd '/home/roland/project11/rolling/core/install/s57_grids/lib/s57_grids/s57_grids_node --ros-args -r __node:=s57_grids -r __ns:=/ben/s57 -p use_sim_time:=False --params-file /home/rolan
+[bt_navigator-16] [WARN] [1796507960.330907229] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[ERROR] [controller_server-11]: process has died [pid 3000517, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/nav2_controller/lib/nav2_controller/controller_server --ros-args --log-level info --ros-args -r __node:=controller_server -r __ns:

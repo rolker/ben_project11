@@ -1,0 +1,100 @@
+== run 31 2026-12-05T16:35:40-05:00
+rc=0
+dom=91 launch=direct p7447_before= zenohd_before= start=2026-12-05T16:35:42-05:00
+up=yes after 11 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:37:04-05:00
+{
+ "start_fix": [
+  43.07339751159715,
+  -70.71041267061406
+ ],
+ "heading": 43.6,
+ "first": [
+  43.07365790149635,
+  -70.71007370017826
+ ],
+ "last": [
+  43.07469946109312,
+  -70.70871781843503
+ ],
+ "command": "replace_task mission_plan [{\"type\": \"SurveyPattern\", \"label\": \"issue36_set\", \"speed\": 4.0, \"priority\": 0, \"children\": [{\"type\": \"TrackLine\", \"label\": \"issue36_line\", \"speed\": 4.0, \"children\": [{\"type\": \"Waypoint\", \"label\": \"start\", \"latitude\": 43.07365790149635, \"longitude\": -70.71007370017826}, {\"type\": \"Waypoint\", \"label\": \"end\", \"latitude
+== run 32 2026-12-05T16:37:04-05:00
+rc=0
+dom=92 launch=direct p7447_before= zenohd_before= start=2026-12-05T16:37:06-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:38:34-05:00
+{
+ "start_fix": [
+  43.07339783590249,
+  -70.71041545759923
+ ],
+ "heading": 37.7,
+ "first": [
+  43.073682263805466,
+  -70.71011486216399
+ ],
+ "last": [
+  43.074819975417384,
+  -70.70891248042302
+ ],
+ "command": "replace_task mission_plan [{\"type\": \"SurveyPattern\", \"label\": \"issue36_set\", \"speed\": 4.0, \"priority\": 0, \"children\": [{\"type\": \"TrackLine\", \"label\": \"issue36_line\", \"speed\": 4.0, \"children\": [{\"type\": \"Waypoint\", \"label\": \"start\", \"latitude\": 43.073682263805466, \"longitude\": -70.71011486216399}, {\"type\": \"Waypoint\", \"label\": \"end\", \"latit
+== run 33 2026-12-05T16:38:34-05:00
+rc=0
+dom=93 launch=direct p7447_before= zenohd_before= start=2026-12-05T16:38:36-05:00
+up=yes after 11 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:40:18-05:00
+{
+ "start_fix": [
+  43.07339737297274,
+  -70.71041429671457
+ ],
+ "heading": 4.6,
+ "first": [
+  43.073755544898546,
+  -70.71037492986542
+ ],
+ "last": [
+  43.07518823260176,
+  -70.71021746246882
+ ],
+ "command": "replace_task mission_plan [{\"type\": \"SurveyPattern\", \"label\": \"issue36_set\", \"speed\": 4.0, \"priority\": 0, \"children\": [{\"type\": \"TrackLine\", \"label\": \"issue36_line\", \"speed\": 4.0, \"children\": [{\"type\": \"Waypoint\", \"label\": \"start\", \"latitude\": 43.073755544898546, \"longitude\": -70.71037492986542}, {\"type\": \"Waypoint\", \"label\": \"end\", \"latitud
+== run 34 2026-12-05T16:40:18-05:00
+rc=0
+dom=94 launch=direct p7447_before= zenohd_before= start=2026-12-05T16:40:20-05:00
+up=yes after 11 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:41:37-05:00
+{
+ "start_fix": [
+  43.07339758618252,
+  -70.71041362708729
+ ],
+ "heading": 82.5,
+ "first": [
+  43.07344470285037,
+  -70.70992597205817
+ ],
+ "last": [
+  43.07363316952173,
+  -70.7079753519417
+ ],
+ "command": "replace_task mission_plan [{\"type\": \"SurveyPattern\", \"label\": \"issue36_set\", \"speed\": 4.0, \"priority\": 0, \"children\": [{\"type\": \"TrackLine\", \"label\": \"issue36_line\", \"speed\": 4.0, \"children\": [{\"type\": \"Waypoint\", \"label\": \"start\", \"latitude\": 43.07344470285037, \"longitude\": -70.70992597205817}, {\"type\": \"Waypoint\", \"label\": \"end\", \"latitude\
+== run 35 2026-12-05T16:41:37-05:00
+rc=0
+dom=95 launch=direct p7447_before= zenohd_before= start=2026-12-05T16:41:39-05:00
+up=yes after 11 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:43:02-05:00
+{
+ "start_fix": [
+  43.07339740537739,
+  -70.71041531197527
+ ],
+ "heading": 44.6,
+ "first": [
+  43.07365309635467,
+  -70.71006970294575
+ ],
+ "last": [
+  43.07467586026376,
+  -70.70868726682764
+ ],
+ "command": "replace_task mission_plan [{\"type\": \"SurveyPattern\", \"label\": \"issue36_set\", \"speed\": 4.0, \"priority\": 0, \"children\": [{\"type\": \"TrackLine\", \"label\": \"issue36_line\", \"speed\": 4.0, \"children\": [{\"type\": \"Waypoint\", \"label\": \"start\", \"latitude\": 43.07365309635467, \"longitude\": -70.71006970294575}, {\"type\": \"Waypoint\", \"label\": \"end\", \"latitude

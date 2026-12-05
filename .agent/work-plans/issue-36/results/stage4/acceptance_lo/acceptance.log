@@ -1,0 +1,82 @@
+idle_before 80s tx_bytes=683492 tx_packets=2565
+== run 51 2026-12-05T17:14:07-05:00
+maddr@30s enp=[] lo=[239.255.0.1 ]
+rc=0
+tx enp bytes=1643448 packets=5167 over 77s
+dom=81 launch=script p7447_before= zenohd_before= start=2026-12-05T17:14:09-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:15:24-05:00
+outcome line_reached 52.1 True
+== run 52 2026-12-05T17:15:24-05:00
+maddr@30s enp=[] lo=[239.255.0.1 ]
+rc=0
+tx enp bytes=3996544 packets=7744 over 78s
+dom=82 launch=script p7447_before= zenohd_before= start=2026-12-05T17:15:26-05:00
+up=yes after 13 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:16:42-05:00
+outcome line_reached 52.0 True
+== run 53 2026-12-05T17:16:42-05:00
+maddr@30s enp=[] lo=[239.255.0.1 ]
+rc=0
+tx enp bytes=4264730 packets=6496 over 83s
+dom=83 launch=script p7447_before= zenohd_before= start=2026-12-05T17:16:44-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:18:05-05:00
+outcome line_reached 52.0 True
+== run 54 2026-12-05T17:18:05-05:00
+maddr@30s enp=[] lo=[239.255.0.1 ]
+rc=0
+tx enp bytes=4936011 packets=6479 over 85s
+dom=84 launch=script p7447_before= zenohd_before= start=2026-12-05T17:18:07-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:19:30-05:00
+outcome line_reached 60.3 True
+== run 55 2026-12-05T17:19:30-05:00
+maddr@30s enp=[] lo=[239.255.0.1 ]
+rc=0
+tx enp bytes=9739204 packets=10341 over 115s
+dom=85 launch=script p7447_before= zenohd_before= start=2026-12-05T17:19:32-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:21:25-05:00
+outcome line_reached 90.9 True
+== run 56 2026-12-05T17:21:25-05:00
+maddr@30s enp=[] lo=[239.255.0.1 ]
+rc=0
+tx enp bytes=4617063 packets=6046 over 80s
+dom=86 launch=script p7447_before= zenohd_before= start=2026-12-05T17:21:27-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:22:45-05:00
+outcome line_reached 55.1 True
+== run 57 2026-12-05T17:22:45-05:00
+maddr@30s enp=[] lo=[239.255.0.1 ]
+rc=0
+tx enp bytes=606963 packets=3273 over 75s
+dom=87 launch=script p7447_before= zenohd_before= start=2026-12-05T17:22:47-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:24:00-05:00
+outcome line_reached 51.0 True
+== run 58 2026-12-05T17:24:00-05:00
+maddr@30s enp=[] lo=[239.255.0.1 ]
+rc=0
+tx enp bytes=1218927 packets=4854 over 81s
+dom=88 launch=script p7447_before= zenohd_before= start=2026-12-05T17:24:02-05:00
+up=yes after 13 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:25:21-05:00
+outcome line_reached 55.1 True
+== run 59 2026-12-05T17:25:21-05:00
+maddr@30s enp=[] lo=[239.255.0.1 ]
+rc=0
+tx enp bytes=917889 packets=4257 over 82s
+dom=89 launch=script p7447_before= zenohd_before= start=2026-12-05T17:25:23-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:26:43-05:00
+outcome line_reached 56.3 True
+== run 60 2026-12-05T17:26:43-05:00
+maddr@30s enp=[] lo=[239.255.0.1 ]
+rc=0
+tx enp bytes=757753 packets=4480 over 87s
+dom=90 launch=script p7447_before= zenohd_before= start=2026-12-05T17:26:45-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:28:10-05:00
+outcome line_reached 62.4 True
+idle_after 80s tx_bytes=809232 tx_packets=3505

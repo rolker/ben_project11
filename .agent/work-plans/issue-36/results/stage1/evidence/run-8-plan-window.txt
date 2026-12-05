@@ -1,0 +1,77 @@
+# run 8: global plan, controller plans, local costmap window and boat pose (t = s after the mission was sent)
+-0.2 local_costmap ben/map_tide x -166..184 y -175..175
+-0.2 boat ben/odom x=10 y=-0
+0.0 mission {'heading': 64.41878729333733, 'first': [43.073552491640825, -70.70996619556922], 'last': [43.074173102513384, -70.70819146315775], 'start': [43.07339733892269, -70.7104098786721]}
+0.0 sent {'n': 1}
+0.0 tasks {'ids': [], 'line_status': '', 'done': [], 'current': ''}
+0.0 tasks {'ids': ['done_hover', 'issue36_set', 'issue36_set/issue36_line'], 'line_status': '', 'done': [], 'current': 'done_hover'}
+0.0 tasks {'ids': [], 'line_status': '', 'done': [], 'current': ''}
+0.5 tasks {'ids': ['done_hover', 'issue36_set', 'issue36_set/issue36_line'], 'line_status': '', 'done': [], 'current': 'issue36_set/issue36_line'}
+0.5 /ben/plan n=27 first=[10.1, -0.42] last=[46.54, 17.21] frame=ben/map_tide
+1.5 /ben/received_global_plan n=27 first=[10.1, -0.42] last=[46.54, 17.21] frame=ben/map_tide
+10.1 transformed_global_plan n=2 first=[34.38, 12.38] last=[35.73, 12.92]
+10.4 local_costmap ben/map_tide x -140..210 y -163..187
+10.8 boat ben/odom x=37 y=14
+20.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+20.4 local_costmap ben/map_tide x -110..240 y -154..196
+20.8 boat ben/odom x=67 y=22
+30.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+30.3 local_costmap ben/map_tide x -96..254 y -150..200
+40.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+40.4 local_costmap ben/map_tide x -82..268 y -148..202
+40.4 boat ben/odom x=94 y=28
+50.0 boat ben/odom x=107 y=28
+50.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+50.3 local_costmap ben/map_tide x -69..281 y -148..202
+60.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+60.3 local_costmap ben/map_tide x -56..294 y -146..204
+70.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+70.4 local_costmap ben/map_tide x -44..306 y -146..204
+70.6 boat ben/odom x=132 y=30
+80.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+80.4 local_costmap ben/map_tide x -33..317 y -144..206
+80.6 boat ben/odom x=143 y=32
+90.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+90.4 local_costmap ben/map_tide x -22..328 y -142..208
+90.6 boat ben/odom x=155 y=33
+100.0 boat ben/odom x=166 y=34
+100.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+100.4 local_costmap ben/map_tide x -10..340 y -142..208
+110.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+110.4 local_costmap ben/map_tide x 2..352 y -142..208
+110.4 boat ben/odom x=178 y=34
+120.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+120.4 local_costmap ben/map_tide x 14..364 y -142..208
+120.4 boat ben/odom x=190 y=33
+130.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+130.3 local_costmap ben/map_tide x 25..375 y -142..208
+130.6 boat ben/odom x=201 y=32
+140.0 boat ben/odom x=212 y=31
+140.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+140.3 local_costmap ben/map_tide x 36..386 y -144..206
+146.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+146.4 local_costmap ben/map_tide x 43..393 y -144..206
+146.6 boat ben/odom x=219 y=30
+147.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+147.3 local_costmap ben/map_tide x 44..394 y -144..206
+147.8 boat ben/odom x=221 y=30
+148.1 transformed_global_plan n=2 first=[45.19, 16.67] last=[46.54, 17.21]
+148.3 local_costmap ben/map_tide x 45..395 y -144..206
+149.0 boat ben/odom x=222 y=30
+149.4 local_costmap ben/map_tide x 46..396 y -144..206
+149.5 tasks {'ids': ['done_hover', 'issue36_set', 'issue36_set/issue36_line'], 'line_status': 'outcome: failed\nreason: survey_line_failed', 'done': ['issue36_set', 'issue36_set/issue36_line'], 'current': 'issue36_set'}
+150.0 tasks {'ids': ['done_hover', 'issue36_set', 'issue36_set/issue36_line'], 'line_status': 'outcome: failed\nreason: survey_line_failed', 'done': ['issue36_set', 'issue36_set/issue36_line'], 'current': 'done_hover'}
+150.2 boat ben/odom x=224 y=30
+150.3 local_costmap ben/map_tide x 48..398 y -144..206
+151.2 boat ben/odom x=225 y=30
+151.3 local_costmap ben/map_tide x 48..398 y -144..206
+152.3 local_costmap ben/map_tide x 50..400 y -144..206
+152.4 boat ben/odom x=226 y=30
+153.3 local_costmap ben/map_tide x 51..401 y -144..206
+153.6 boat ben/odom x=227 y=30
+154.3 local_costmap ben/map_tide x 52..402 y -144..206
+154.8 boat ben/odom x=229 y=30
+155.0 tasks {'ids': [], 'line_status': '', 'done': [], 'current': ''}
+155.4 local_costmap ben/map_tide x 53..403 y -144..206
+155.5 tasks {'ids': ['done_hover'], 'line_status': '', 'done': [], 'current': 'done_hover'}
+155.8 boat ben/odom x=230 y=30

@@ -37,8 +37,8 @@
   <exec_depend>mru_transform</exec_depend>
   <exec_depend>s57_grids</exec_depend>
 
-  <!-- scripts/start_ben_sim.bash runs the sim on rmw_zenoh_cpp and its router. -->
-  <exec_depend>rmw_zenoh_cpp</exec_depend>
+  <!-- scripts/start_ben_sim.bash runs the sim on rmw_cyclonedds_cpp. -->
+  <exec_depend>rmw_cyclonedds_cpp</exec_depend>
 
   <!-- Plugins named in config/nav2_params.yaml. -->
   <exec_depend>nav2_costmap_2d</exec_depend>

@@ -1,51 +1,70 @@
 #!/usr/bin/env bash
-# Start the ben standalone sim on rmw_zenoh_cpp, as the field boat runs.
+# Start the ben standalone sim on rmw_cyclonedds_cpp.
 #
 #   ros2 run ben_project11 start_ben_sim.bash [launch arguments]
 #
 # Run it from a shell with the Rolling chain sourced. It:
-#   1. checks that rmw_zenoh_cpp and marine_simulation are installed, and
-#      that ss (iproute2) is on PATH (exit 2);
-#   2. exports RMW_IMPLEMENTATION=rmw_zenoh_cpp and unsets inherited
-#      ZENOH_CONFIG_OVERRIDE, ZENOH_SESSION_CONFIG_URI and
-#      ZENOH_ROUTER_CONFIG_URI, so the installed default configs hold
-#      (router on tcp/[::]:7447, sessions connect to tcp/localhost:7447);
+#   1. checks that rmw_cyclonedds_cpp and marine_simulation are installed
+#      (exit 2);
+#   2. exports RMW_IMPLEMENTATION=rmw_cyclonedds_cpp,
+#      CYCLONEDDS_URI=$BEN_SIM_CYCLONEDDS_URI (below) and
+#      ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET, and unsets ROS_STATIC_PEERS,
+#      naming each inherited value it replaces or drops;
 #   3. prints the domain and the line other shells source to join;
-#   4. starts the Zenoh router (rmw_zenohd) on 7447 under setsid, or reuses
-#      the one already there; exits 3 if 7447 is held by anything else;
-#   5. runs `ros2 launch marine_simulation simulator_launch.py "$@"` in the
+#   4. runs `ros2 launch marine_simulation simulator_launch.py "$@"` in the
 #      background, forwards INT and TERM to it, and HUP as TERM (launch has
 #      no SIGHUP handler), and exits with its status. A signal that arrives
-#      before the launch starts ends the script (130, 143, 129);
-#   6. on exit, stops a router it started (INT to its process group, then
-#      KILL after 5 s). A router it reused is left running: it belongs to
-#      whoever started it.
+#      before the launch starts ends the script (130, 143, 129); one that
+#      arrives while the job is being started ends the job before it runs
+#      launch, through a marker file: 130 for INT, or 143 when the TERM
+#      it is forwarded as ends the job first; 143 for TERM and HUP.
+#
+# Why Cyclone: on Fast DDS Nav2 bringup stalls (ben_project11#35); on
+# rmw_zenoh 0.14.2's default config the chart grids (87 to 251 MB) are lost
+# when the machine is loaded, and the costmaps never become current
+# (ben_project11#36, rolker/s57_tools#70). On Cyclone every grid arrived in
+# every run of #36.
+#
+# The configuration (BEN_SIM_CYCLONEDDS_URI):
+# - <NetworkInterface name="lo" multicast="true"/>: the sim is local to
+#   this machine. Cyclone uses only the loopback interface, so nothing,
+#   the chart grids included, goes out on the LAN, and no other host sees
+#   the sim (owner's decision, ben_project11#36). Linux delivers multicast
+#   on lo, but lo has no MULTICAST flag, so Cyclone must be told to use it;
+#   discovery then works by multicast between this machine's processes.
+#   CAMP, rviz and the ros2 CLI must run on this machine too.
+# - <ParticipantIndex>none</ParticipantIndex>: the configuration
+#   rmw_cyclonedds_cpp generates (ParticipantIndex auto,
+#   MaxAutoParticipantIndex 32) caps a host at 32 participants per domain;
+#   the sim starts 32 processes, and a joining CAMP or ros2 CLI passes the
+#   cap ("Failed to find a free participant index"). none lifts it
+#   (rmw_cyclonedds#458).
+# Two sims on one ROS_DOMAIN_ID on this machine see each other.
+#
+# Discovery range: rmw_cyclonedds_cpp turns ROS_AUTOMATIC_DISCOVERY_RANGE and
+# ROS_STATIC_PEERS into configuration it applies before CYCLONEDDS_URI. An
+# inherited OFF gives every process its own discovery tag, so no node finds
+# another; LOCALHOST turns multicast off, and with ParticipantIndex none
+# unicast discovery finds nothing; static peers add unicast peers. So the
+# script sets SUBNET, which the acceptance ran with (the default when unset),
+# and drops static peers. SUBNET does not reach the LAN here: the URI
+# limits Cyclone to lo.
 #
 # Running `ros2 launch marine_simulation simulator_launch.py` directly is the
-# opt-out: Fast DDS, where Nav2 bringup stalls (ben_project11#35).
+# opt-out: whatever RMW the shell has (Fast DDS by default, where Nav2
+# bringup stalls). ben_core_launch.py warns when the sim is not on Cyclone,
+# or is on Cyclone without a CYCLONEDDS_URI naming lo (it then goes out on
+# the LAN).
 #
 # Other shells (a separately started CAMP, ros2 CLI, rviz) join the sim with
 #   source "$(ros2 pkg prefix ben_project11)/lib/ben_project11/ben_sim_env.bash"
 # and the same ROS_DOMAIN_ID. A shell left on Fast DDS sees nothing.
 #
 # Known limits:
-# - One router per host serves every domain; rmw_zenoh keeps domains apart by
-#   prefixing every key expression with the domain id. Two sims, or two
-#   users, on the same ROS_DOMAIN_ID through one router see each other's
-#   topics, as on a shared Fast DDS domain.
-# - Sims on other domains that reused a router this script started lose it
-#   when this sim exits.
-# - SIGKILL of this script (kill -9, OOM) runs no trap: the router, in its own
-#   session, keeps running. The next run reuses it and says so. Stop it with
-#     pkill -INT -x rmw_zenohd
 # - tmux kill-session (or closing the terminal) hangs up the pty: the kernel
 #   sends SIGHUP to the whole foreground process group, so launch and its
 #   nodes die at once, without launch's orderly shutdown, before the TERM this
-#   script forwards arrives. The router is in its own session, so it does not
-#   get the HUP; this script's EXIT trap still stops a router it started.
-# - When 7447 is held by another user's socket, ss cannot name the process;
-#   the script then accepts any rmw_zenohd on the host as the router, even
-#   one on another port. That is rare.
+#   script forwards arrives.
 # - The launch runs as a background job, so its stdin is /dev/null. Nothing
 #   in the sim reads stdin.
 # - Ctrl-C reaches launch twice: the terminal sends INT to the whole
@@ -54,162 +73,136 @@
 #   and shuts down once. Harmless; bash cannot tell a terminal INT from a
 #   kill -INT, and moving launch out of the terminal's process group would
 #   change how a hangup reaches it.
+# - Cyclone logs "system rmem_max (...) is lower than the recommended
+#   minimum" once per process when net.core.rmem_max is under 8 MiB. The
+#   grids arrived with 4 MiB; raising it is the host owner's choice.
 
 set -u
 
 ME=start_ben_sim
-PORT=7447
+RMW=rmw_cyclonedds_cpp
+# Keep in step with ben_sim_env.bash.
+BEN_SIM_CYCLONEDDS_URI='<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="lo" multicast="true"/></Interfaces></General><Discovery><ParticipantIndex>none</ParticipantIndex></Discovery></Domain></CycloneDDS>'
 
 say() { echo "$ME: $*"; }
 err() { echo "$ME: $*" >&2; }
 
-# 1. Required packages and tools
-if ! command -v ss >/dev/null 2>&1; then
-  err "ss not found: install iproute2"
-  exit 2
-fi
-for package in rmw_zenoh_cpp marine_simulation; do
-  if ! ros2 pkg prefix "$package" >/dev/null 2>&1; then
-    err "package $package not found: source the Rolling chain (and install ros-\$ROS_DISTRO-rmw-zenoh-cpp)"
-    exit 2
-  fi
-done
-ZENOHD="$(ros2 pkg prefix rmw_zenoh_cpp)/lib/rmw_zenoh_cpp/rmw_zenohd"
-if [ ! -x "$ZENOHD" ]; then
-  err "router binary not found: $ZENOHD"
-  exit 2
-fi
-
-# 2. RMW and Zenoh configuration
-previous_rmw=${RMW_IMPLEMENTATION:-}
-export RMW_IMPLEMENTATION=rmw_zenoh_cpp
-if [ -n "$previous_rmw" ] && [ "$previous_rmw" != rmw_zenoh_cpp ]; then
-  say "RMW_IMPLEMENTATION=rmw_zenoh_cpp (was $previous_rmw)"
-else
-  say "RMW_IMPLEMENTATION=rmw_zenoh_cpp"
-fi
-for variable in ZENOH_CONFIG_OVERRIDE ZENOH_SESSION_CONFIG_URI ZENOH_ROUTER_CONFIG_URI; do
-  if [ -n "${!variable+x}" ]; then
-    err "unsetting inherited $variable=${!variable}"
-    unset "$variable"
-  fi
-done
-
-# 3. Domain, and how other shells join
-say "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0 (unset)}"
-say "other shells join with: source \"$(ros2 pkg prefix ben_project11)/lib/ben_project11/ben_sim_env.bash\""
-
-# 4. The router
-listening() { ss -Hltn "sport = :$PORT" | grep -q .; }
-# The pid of the listener, when ss can name it (the user's own socket).
-listener_pid() { ss -Hltnp "sport = :$PORT" | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2; }
-
-router_pgid=""   # set only for a router this script started
-
-stop_router() {
-  [ -n "$router_pgid" ] || return 0
-  say "router: stopping process group $router_pgid"
-  kill -INT -- "-$router_pgid" 2>/dev/null
-  for _ in $(seq 10); do
-    kill -0 -- "-$router_pgid" 2>/dev/null || return 0
-    sleep 0.5
-  done
-  kill -KILL -- "-$router_pgid" 2>/dev/null
-  return 0
-}
-trap stop_router EXIT
-
-# Signals: before the launch starts, end the script (the EXIT trap stops a
-# router it started); while it is being started, hold the signal and forward
-# it once its pid is known; after, forward it. Installed before any child
-# starts, so no signal finds the default disposition.
+# Signals: before the launch starts, end the script. Once the job is
+# being started, record the signal in a marker file, then forward it (or,
+# before the job's pid is known, hold it and forward it then). Until its exec,
+# the job is a bash that can lose a signal:
+# - before it has reset the traps it inherited from this script, bash takes
+#   a TERM with this script's handler and drops it at the reset, and INT is
+#   still ignored there (bash starts `&` jobs with INT and QUIT ignored);
+# - after `trap - INT`, bash catches INT itself and can drop it at the exec.
+# So the job checks the marker after the reset and exits (130 for INT, 143
+# for TERM) instead of running launch, and forward() sends INT as TERM while
+# the job is still this script's bash (TERM has its default disposition
+# there after the reset). A signal that reaches the job after the check is
+# forwarded after the marker was written too late for it: TERM finds the
+# default disposition or launch; INT, sent as TERM to the bash or as INT once
+# the job is launch, the same. The marker lives in a private directory that
+# end() removes on every exit; there is no EXIT trap, because with one bash
+# also catches TERM in the job (to run that trap) and drops it at the exec.
+# The traps are installed before the first command, so a signal during the
+# checks below ends the script with these statuses too, and no signal finds
+# the default disposition.
 launch_pid=""
 launching=""
 pending=""
-on_signal() {   # $1: the signal to forward; $2: the exit status before the launch
+signal_dir=""
+end() {   # $1: the exit status
+  [ -n "$signal_dir" ] && rm -rf "$signal_dir"
+  exit "$1"
+}
+job_is_this_script() {   # true while the job has not yet exec'ed launch
+  local mine job
+  mapfile -d '' -t mine 2>/dev/null < "/proc/$$/cmdline" || return 1
+  mapfile -d '' -t job 2>/dev/null < "/proc/$launch_pid/cmdline" || return 1
+  [ "${#job[@]}" -gt 0 ] && [ "${mine[*]}" = "${job[*]}" ]
+}
+forward() {   # $1: INT or TERM
+  local sig=$1
+  if [ "$sig" = INT ] && job_is_this_script; then
+    sig=TERM
+  fi
+  kill "-$sig" "$launch_pid" 2>/dev/null
+}
+on_signal() {   # $1: the signal to forward (INT or TERM); $2: the exit status before the launch
+  if [ -z "$launching" ]; then
+    end "$2"
+  fi
+  echo "$1" > "$signal_dir/signal"
   if [ -n "$launch_pid" ]; then
-    kill "-$1" "$launch_pid" 2>/dev/null
-  elif [ -n "$launching" ]; then
-    pending=$1
+    forward "$1"
   else
-    exit "$2"
+    pending=$1
   fi
 }
 trap 'on_signal INT 130' INT
 trap 'on_signal TERM 143' TERM
 trap 'on_signal TERM 129' HUP
-
-# Reuse the router on $PORT if it is rmw_zenohd; return 1 if nothing listens.
-reuse_router() {
-  listening || return 1
-  local pid comm
-  pid=$(listener_pid)
-  if [ -n "$pid" ]; then
-    comm=$(ps -o comm= -p "$pid")
-    if [ "$comm" = rmw_zenohd ]; then
-      say "router: reusing rmw_zenohd pid $pid owned by $(ps -o user= -p "$pid" | tr -d ' ')"
-      return 0
-    fi
-    err "port $PORT is held by $comm (pid $pid), not rmw_zenohd"
-    exit 3
-  fi
-  # Another user's socket: ss names no process. Accept an rmw_zenohd on the host.
-  local other
-  other=$(ps -C rmw_zenohd -o user=,pid= | head -1)
-  if [ -n "$other" ]; then
-    # shellcheck disable=SC2086
-    set -- $other
-    say "router: reusing rmw_zenohd pid $2 owned by $1"
-    return 0
-  fi
-  err "port $PORT is held by an unidentified process and no rmw_zenohd runs on this host"
-  exit 3
+signal_dir=$(mktemp -d "${TMPDIR:-/tmp}/start_ben_sim.XXXXXX") || {
+  err "cannot create a temporary directory"
+  exit 2
 }
 
-if ! reuse_router; then
-  log_dir=${ROS_LOG_DIR:-$HOME/.ros/log}
-  mkdir -p "$log_dir"
-  router_log="$log_dir/rmw_zenohd_$(date +%Y-%m-%d-%H-%M-%S)_$$.log"
-  # setsid: its own session and process group, so a Ctrl-C or a hangup of
-  # this terminal does not reach it. The binary directly, not `ros2 run`,
-  # so the pid is the router's own. A non-interactive bash starts `&` jobs
-  # with INT and QUIT ignored, and an ignored signal stays ignored across
-  # exec: `trap -` restores them, so the INT stop_router sends reaches it.
-  ( trap - INT QUIT; exec setsid "$ZENOHD" ) > "$router_log" 2>&1 < /dev/null &
-  started=$!
-  # setsid in a child that is not a group leader calls setsid() and execs:
-  # the pid is the new process group's id. Set now, so that any exit from
-  # here on (timeout, signal) stops it.
-  router_pgid=$started
-  for _ in $(seq 20); do
-    listening && break
-    kill -0 "$started" 2>/dev/null || break   # lost a race for the port, or failed
-    sleep 0.5
-  done
-  if ! listening; then
-    err "router did not listen on $PORT within 10 s; last lines of $router_log:"
-    tail -n 5 "$router_log" >&2
-    exit 3
+# 1. Required packages
+for package in "$RMW" marine_simulation; do
+  if ! ros2 pkg prefix "$package" >/dev/null 2>&1; then
+    err "package $package not found: source the Rolling chain (and install ros-\$ROS_DISTRO-rmw-cyclonedds-cpp)"
+    end 2
   fi
-  pid=$(listener_pid)
-  if [ -n "$pid" ] && [ "$pid" = "$started" ]; then
-    say "router: started rmw_zenohd pid $pid pgid $router_pgid (log $router_log)"
-  else
-    # Another start won the port (ours exits with "Address already in use").
-    # That router is not ours to stop.
-    router_pgid=""
-    kill -0 "$started" 2>/dev/null && kill -INT "$started" 2>/dev/null
-    reuse_router || { err "router vanished from $PORT"; exit 3; }
-  fi
-fi
+done
 
-# 5. The sim, in the background, with signals forwarded (see on_signal)
-# INT and QUIT restored as for the router: the launch's nodes inherit them,
-# so rclpy nodes get their KeyboardInterrupt on shutdown.
+# 2. RMW and Cyclone configuration
+previous_rmw=${RMW_IMPLEMENTATION:-}
+export RMW_IMPLEMENTATION=$RMW
+if [ -n "$previous_rmw" ] && [ "$previous_rmw" != "$RMW" ]; then
+  say "RMW_IMPLEMENTATION=$RMW (was $previous_rmw)"
+else
+  say "RMW_IMPLEMENTATION=$RMW"
+fi
+if [ -n "${CYCLONEDDS_URI+x}" ] && [ "$CYCLONEDDS_URI" != "$BEN_SIM_CYCLONEDDS_URI" ]; then
+  err "replacing inherited CYCLONEDDS_URI=$CYCLONEDDS_URI"
+fi
+export CYCLONEDDS_URI="$BEN_SIM_CYCLONEDDS_URI"
+# Discovery range and static peers (see the header). Keep in step with
+# ben_sim_env.bash.
+if [ -n "${ROS_AUTOMATIC_DISCOVERY_RANGE:-}" ] && [ "$ROS_AUTOMATIC_DISCOVERY_RANGE" != SUBNET ]; then
+  err "replacing inherited ROS_AUTOMATIC_DISCOVERY_RANGE=$ROS_AUTOMATIC_DISCOVERY_RANGE"
+fi
+export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+if [ -n "${ROS_STATIC_PEERS:-}" ]; then
+  err "unsetting inherited ROS_STATIC_PEERS=$ROS_STATIC_PEERS"
+fi
+unset ROS_STATIC_PEERS
+
+# 3. Domain, and how other shells join
+say "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0 (unset)}"
+say "other shells join with: source \"$(ros2 pkg prefix ben_project11)/lib/ben_project11/ben_sim_env.bash\""
+
+# 4. The sim, in the background, with signals forwarded (see on_signal).
+# A non-interactive bash starts `&` jobs with INT and QUIT ignored, and an
+# ignored signal stays ignored across exec: `trap -` restores them, so the
+# launch's nodes inherit them and rclpy nodes get their KeyboardInterrupt on
+# shutdown. TERM and HUP are reset with them, so the job holds none of this
+# script's traps when it reads the marker. A signal recorded there before
+# the read ends the job; the last line forwards a signal held while the job
+# was being started (see on_signal).
 launching=1
-( trap - INT QUIT; exec ros2 launch marine_simulation simulator_launch.py "$@" ) &
+(
+  trap - INT QUIT TERM HUP
+  signal_seen=""
+  read -r signal_seen 2>/dev/null < "$signal_dir/signal"
+  case "$signal_seen" in
+    INT) exit 130 ;;
+    TERM) exit 143 ;;
+  esac
+  exec ros2 launch marine_simulation simulator_launch.py "$@"
+) &
 launch_pid=$!
-[ -n "$pending" ] && kill "-$pending" "$launch_pid" 2>/dev/null
+[ -n "$pending" ] && forward "$pending"
 
 status=0
 while :; do
@@ -227,4 +220,4 @@ while :; do
   fi
   break
 done
-exit "$status"
+end "$status"

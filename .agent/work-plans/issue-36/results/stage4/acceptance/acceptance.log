@@ -1,0 +1,70 @@
+== run 41 2026-12-05T16:46:26-05:00
+rc=0
+tx enp=167468655 zt=0
+dom=71 launch=script p7447_before= zenohd_before= start=2026-12-05T16:46:28-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:48:01-05:00
+outcome line_reached 69.3 True
+== run 42 2026-12-05T16:48:01-05:00
+rc=0
+tx enp=394137052 zt=106
+dom=72 launch=script p7447_before= zenohd_before= start=2026-12-05T16:48:03-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:49:20-05:00
+outcome line_reached 54.0 True
+== run 43 2026-12-05T16:49:20-05:00
+rc=0
+tx enp=390260605 zt=0
+dom=73 launch=script p7447_before= zenohd_before= start=2026-12-05T16:49:22-05:00
+up=yes after 13 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:50:38-05:00
+outcome line_reached 52.0 True
+== run 44 2026-12-05T16:50:38-05:00
+rc=0
+tx enp=398744269 zt=0
+dom=74 launch=script p7447_before= zenohd_before= start=2026-12-05T16:50:40-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:51:58-05:00
+outcome line_reached 55.1 True
+== run 45 2026-12-05T16:51:58-05:00
+rc=0
+tx enp=412998084 zt=0
+dom=75 launch=script p7447_before= zenohd_before= start=2026-12-05T16:52:00-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:53:25-05:00
+outcome line_reached 62.2 True
+== run 46 2026-12-05T16:53:25-05:00
+rc=0
+tx enp=400425984 zt=0
+dom=76 launch=script p7447_before= zenohd_before= start=2026-12-05T16:53:27-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:54:46-05:00
+outcome line_reached 56.2 True
+== run 47 2026-12-05T16:54:46-05:00
+rc=0
+tx enp=472877548 zt=0
+dom=77 launch=script p7447_before= zenohd_before= start=2026-12-05T16:54:48-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:56:47-05:00
+outcome line_reached 90.9 True
+== run 48 2026-12-05T16:56:47-05:00
+rc=0
+tx enp=130095281 zt=0
+dom=78 launch=script p7447_before= zenohd_before= start=2026-12-05T16:56:49-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:58:06-05:00
+outcome line_reached 53.0 True
+== run 49 2026-12-05T16:58:06-05:00
+rc=0
+tx enp=137178613 zt=0
+dom=79 launch=script p7447_before= zenohd_before= start=2026-12-05T16:58:07-05:00
+up=yes after 13 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T16:59:28-05:00
+outcome line_reached 56.2 True
+== run 50 2026-12-05T16:59:28-05:00
+rc=0
+tx enp=402700645 zt=106
+dom=80 launch=script p7447_before= zenohd_before= start=2026-12-05T16:59:30-05:00
+up=yes after 12 s
+after: holders='' router='clean' p7447_after= end=2026-12-05T17:00:52-05:00
+outcome line_reached 58.2 True

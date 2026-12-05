@@ -1,0 +1,38 @@
+[mission_manager-5] [INFO] [1796508851.457059212] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796508851.476045914] [ben.mission_manager]: Goal rejected :(
+[mission_manager-5] [INFO] [1796508862.594136782] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796508862.594973284] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[mission_manager-5] [INFO] [1796508862.595211091] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796508862.596547048] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796508862.596592328] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796508862.598112179] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796508862.598671562] [ben.bt_task_navigator]: TaskNavigator: Received goal: 3 tasks
+[bt_navigator-16] [ERROR] [1796508862.598694259] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [WARN] [1796508862.598855669] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796508862.599051421] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796508862.599506673] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796508862.599793800] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796508862.599836667] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[bt_navigator-16] [ERROR] [1796508863.102472781] [ben.bt_task_navigator_run_tasks_rclcpp_node]: IsPathValid service failed to validate path
+[ERROR] [rviz2-30]: process has died [pid 4157040, exit code -6, cmd '/opt/ros/rolling/lib/rviz2/rviz2 -d /home/roland/project11/worktrees/issue-project11-rolker-ben_project11-36/platforms_ws/install/ben_project11/share/ben_project11/config/ben.rviz --ros-args
+[mission_manager-5] [INFO] [1796508915.194352327] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796508915.195068856] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796508915.195135158] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796508915.195525108] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796508915.196041994] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796508915.196085873] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [WARN] [1796508915.196175648] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796508915.196843133] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796508915.197637330] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796508915.599451814] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[ERROR] [joy_to_helm-29]: process has died [pid 4157031, exit code -2, cmd '/home/roland/project11/rolling/core/install/joy_to_helm/lib/joy_to_helm/joy_to_helm --ros-args -r __node:=joy_to_helm -r __ns:=/ben -p use_sim_time:=False --params-file /home/roland/pr
+[ERROR] [command_bridge_sender-27]: process has died [pid 4157023, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_sender --ros-args -r __node:=command_bridge_sender -r __ns:=/ben -p use_sim_time:
+[ERROR] [asv_sim-23]: process has died [pid 4157017, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/asv_sim/lib/asv_sim/asv_sim --ros-args -r __node:=asv_sim -p use_sim_time:=False --params-file /home/roland/project11/worktrees/issue-proj
+[ERROR] [mbes_sim-24]: process has died [pid 4157018, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/mbes_sim/lib/mbes_sim/mbes_sim --ros-args -r __node:=mbes_sim -r __ns:=/ -p use_sim_time:=False --params-file /home/roland/project11/work
+[ERROR] [collision_monitor-19]: process has died [pid 4157011, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/nav2_collision_monitor/lib/nav2_collision_monitor/collision_monitor --ros-args --log-level info --ros-args -r __node:=collision_mo
+[ERROR] [command_bridge_receiver-3]: process has died [pid 4156995, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_receiver --ros-args -r __node:=command_bridge_receiver -r __ns:=/ben -p use_sim_
+[ERROR] [smoother_server-12]: process has died [pid 4157004, exit code -2, cmd '/home/roland/project11/rolling/underlay/install/nav2_smoother/lib/nav2_smoother/smoother_server --ros-args --log-level info --ros-args -r __node:=smoother_server -r __ns:=/ben -p u
+[ERROR] [mission_manager-5]: process has died [pid 4156997, exit code -2, cmd '/home/roland/project11/rolling/core/install/mission_manager/lib/mission_manager/mission_manager --ros-args -r __node:=mission_manager -r __ns:=/ben -p use_sim_time:=False --params-f
+[ERROR] [s57_grids_node-10]: process has died [pid 4157002, exit code -2, cmd '/home/roland/project11/rolling/core/install/s57_grids/lib/s57_grids/s57_grids_node --ros-args -r __node:=s57_grids -r __ns:=/ben/s57 -p use_sim_time:=False --params-file /home/rolan
+[bt_navigator-16] [WARN] [1796508917.110916515] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[ERROR] [CCOMAutonomousMissionPlanner-31]: process has died [pid 4157052, exit code -15, cmd '/home/roland/project11/rolling/ui/install/camp/lib/camp/CCOMAutonomousMissionPlanner /home/roland/project11/rolling/ui/install/camp/share/camp/workspace --ros-args -r

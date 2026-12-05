@@ -1,0 +1,5 @@
+agy                     3946116
+?                         37624
+claude                    22544
+TOTAL 4006284
+enp tx over the same 75 s: 5016513

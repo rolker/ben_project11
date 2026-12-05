@@ -1,0 +1,37 @@
+[controller_server-11] 2026-12-05T10:19:08.862664Z  INFO ThreadId(02) zenoh::net::runtime: Using ZID: 18ae86a44978016cdcf0f8917f5dd7f6
+[controller_server-11] 2026-12-05T10:19:08.863228Z  INFO ThreadId(02) zenoh::net::runtime::orchestrator: Zenoh can be reached at: tcp/127.0.0.1:40007
+[mission_manager-5] [INFO] [1796465949.882369587] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796465949.883588310] [ben.mission_manager]: Goal rejected :(
+[mission_manager-5] [INFO] [1796465960.427420235] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796465960.428281123] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796465960.428486301] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [INFO] [1796465960.429723540] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796465960.429741508] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796465960.430448721] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796465960.431219778] [ben.bt_task_navigator]: TaskNavigator: Received goal: 3 tasks
+[bt_navigator-16] [ERROR] [1796465960.431258855] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [WARN] [1796465960.431417901] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796465960.431531500] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796465960.432112417] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796465960.432414245] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796465960.433034378] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[bt_navigator-16] [ERROR] [1796465960.936506177] [ben.bt_task_navigator_run_tasks_rclcpp_node]: IsPathValid service failed to validate path
+[ERROR] [rviz2-30]: process has died [pid 2038395, exit code -6, cmd '/opt/ros/rolling/lib/rviz2/rviz2 -d /home/roland/project11/worktrees/issue-project11-rolker-ben_project11-36/platforms_ws/install/ben_project11/share/ben_project11/config/ben.rviz --ros-args
+[mission_manager-5] [INFO] [1796465971.179072248] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796465971.179993581] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796465971.180208174] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796465971.180264393] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [INFO] [1796465971.180620148] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796465971.180634616] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [WARN] [1796465971.180672398] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796465971.181247736] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796465971.182007657] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796465971.430555863] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[ERROR] [command_bridge_receiver-3]: process has died [pid 2038351, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_receiver --ros-args -r __node:=command_bridge_receiver -r __ns:=/ben -p use_sim_
+[ERROR] [asv_sim-23]: process has died [pid 2038377, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/asv_sim/lib/asv_sim/asv_sim --ros-args -r __node:=asv_sim -p use_sim_time:=False --params-file /home/roland/project11/worktrees/issue-proj
+[ERROR] [command_bridge_sender-27]: process has died [pid 2038388, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_sender --ros-args -r __node:=command_bridge_sender -r __ns:=/ben -p use_sim_time:
+[bt_navigator-16] [WARN] [1796465972.932584197] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:307, error_msg:''.
+[controller_server-11] 2026-12-05T10:19:33.056730Z  INFO ThreadId(20) zenoh::api::session: close session zid=18ae86a44978016cdcf0f8917f5dd7f6
+[ERROR] [platform_send.py-6]: process has died [pid 2038354, exit code -6, cmd '/home/roland/project11/rolling/core/install/marine_autonomy/lib/marine_autonomy/platform_send.py --ros-args -r __node:=platform_sender -r __ns:=/ben -p use_sim_time:=False --params
+[ERROR] [CCOMAutonomousMissionPlanner-31]: process has died [pid 2038399, exit code -6, cmd '/home/roland/project11/rolling/ui/install/camp/lib/camp/CCOMAutonomousMissionPlanner /home/roland/project11/rolling/ui/install/camp/share/camp/workspace --ros-args -r 
+[ERROR] [planner_server-13]: process has died [pid 2038363, exit code -9, cmd '/home/roland/project11/rolling/underlay/install/nav2_planner/lib/nav2_planner/planner_server --ros-args --log-level info --ros-args -r __node:=planner_server -r __ns:=/ben -p use_si

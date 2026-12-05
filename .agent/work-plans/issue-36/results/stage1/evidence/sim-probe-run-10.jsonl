@@ -1,0 +1,37 @@
+{"ev": "start", "mode": "sim", "t": 1796465384.923, "rmw": "rmw_zenoh_cpp", "domain": "70"}
+{"ev": "created", "client": "c", "t": 1796465384.939}
+{"ev": "grid_set", "set": "early", "t": 1796465384.996}
+{"ev": "ready", "client": "c", "t": 1796465384.996}
+{"seq": 1, "latency": 0.206, "ev": "reply", "client": "c", "t": 1796465385.202}
+{"ev": "grid", "set": "early", "label": "US5PSMBC", "t": 1796465385.254}
+{"ev": "grid", "set": "early", "label": "US5PSMBD", "t": 1796465385.331}
+{"ev": "grid", "set": "early", "label": "US5PSMCE", "t": 1796465385.434}
+{"seq": 2, "latency": 0.233, "ev": "reply", "client": "c", "t": 1796465385.436}
+{"ev": "grid", "set": "early", "label": "US5PSMBE", "t": 1796465385.525}
+{"seq": 3, "latency": 0.173, "ev": "reply", "client": "c", "t": 1796465385.608}
+{"ev": "grid", "set": "early", "label": "US3MA1CC", "t": 1796465385.641}
+{"ev": "grid", "set": "early", "label": "US4NH1BD", "t": 1796465386.702}
+{"ev": "grid", "set": "early", "label": "US5PSMCC", "t": 1796465386.822}
+{"ev": "grid", "set": "early", "label": "US5PSMCD", "t": 1796465386.923}
+{"ev": "grid", "set": "early", "label": "US2ATLPD", "t": 1796465387.625}
+{"ev": "grid", "set": "early", "label": "US2EC03M", "t": 1796465388.549}
+{"ev": "grid", "set": "early", "label": "US2EC04M", "t": 1796465391.74}
+{"ev": "created", "client": "b", "t": 1796465445.007}
+{"ev": "grid_set", "set": "late", "t": 1796465445.02}
+{"ev": "ready", "client": "b", "t": 1796465445.02}
+{"ev": "grid", "set": "late", "label": "US2ATLPD", "t": 1796465445.167}
+{"ev": "grid", "set": "late", "label": "US2EC03M", "t": 1796465445.46}
+{"ev": "grid", "set": "late", "label": "US2EC04M", "t": 1796465445.735}
+{"ev": "grid", "set": "late", "label": "US3MA1CC", "t": 1796465445.768}
+{"ev": "grid", "set": "late", "label": "US4NH1BD", "t": 1796465445.866}
+{"ev": "grid", "set": "late", "label": "US5PSMBC", "t": 1796465445.895}
+{"ev": "grid", "set": "late", "label": "US5PSMBD", "t": 1796465445.919}
+{"ev": "grid", "set": "late", "label": "US5PSMBE", "t": 1796465445.943}
+{"ev": "grid", "set": "late", "label": "US5PSMCC", "t": 1796465446.026}
+{"ev": "grid", "set": "late", "label": "US5PSMCD", "t": 1796465446.113}
+{"ev": "grid", "set": "late", "label": "US5PSMCE", "t": 1796465446.141}
+{"seq": 295, "latency": 1.183, "ev": "reply", "client": "c", "t": 1796465446.203}
+{"seq": 1, "latency": 1.183, "ev": "reply", "client": "b", "t": 1796465446.203}
+{"seq": 2, "latency": 0.207, "ev": "reply", "client": "b", "t": 1796465446.41}
+{"seq": 3, "latency": 0.206, "ev": "reply", "client": "b", "t": 1796465446.616}
+{"ev": "end", "t": 1796465555.32, "summary": [{"client": "c", "first_ready_s": 0.06, "ready_at_end": true, "sent": 841, "replies": 840, "pruned": 0, "notready": 0, "readiness_changes": 0, "lat_p50": 0.205, "lat_p99": 0.209, "lat_max": 1.183}, {"client": "b", "first_ready_s": 0.01, "ready_at_end": true, "sent": 547, "replies": 546, "pruned": 0, "notready": 0, "readiness_changes": 0, "lat_p50": 0.206, "lat_p99": 0.208, "lat_max": 1.183}, {"grids_early": ["US2ATLPD", "US2EC03M", "US2EC04M", "US3MA1CC", "US4NH1BD", "US5PSMBC", "US5PSMBD", "US5PSMBE", "US5PSMCC", "US5PSMCD", "US5PSMCE"], "grids_late": ["US2ATLPD", "US2EC03M", "US2EC04M", "US3MA1CC", "US4NH1BD", "US5PSMBC", "US5PSMBD", "US5PSMBE", "US5PSMCC", "US5PSMCD", "US5PSMCE"]}]}

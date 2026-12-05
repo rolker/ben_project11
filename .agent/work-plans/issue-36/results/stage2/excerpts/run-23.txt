@@ -1,0 +1,48 @@
+[controller_server-11] 2026-12-05T12:02:37.699371Z  INFO ThreadId(02) zenoh::net::runtime: Using ZID: 8f757e8e4263718d6009c2d14f72861d
+[controller_server-11] 2026-12-05T12:02:37.701211Z  INFO ThreadId(02) zenoh::net::runtime::orchestrator: Zenoh can be reached at: tcp/127.0.0.1:33583
+[mission_manager-5] [INFO] [1796472158.471746162] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796472158.517925676] [ben.mission_manager]: Goal rejected :(
+[mission_manager-5] [INFO] [1796472169.308315919] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796472169.309219803] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796472169.309517680] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [INFO] [1796472169.311156633] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796472169.311185854] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796472169.311869872] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796472169.313174796] [ben.bt_task_navigator]: TaskNavigator: Received goal: 3 tasks
+[bt_navigator-16] [ERROR] [1796472169.313217717] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [WARN] [1796472169.313444640] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796472169.313643705] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796472169.314505145] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796472169.315079503] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796472169.315107044] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[bt_navigator-16] [ERROR] [1796472169.818472991] [ben.bt_task_navigator_run_tasks_rclcpp_node]: IsPathValid service failed to validate path
+[ERROR] [rviz2-30]: process has died [pid 2266449, exit code -6, cmd '/opt/ros/rolling/lib/rviz2/rviz2 -d /home/roland/project11/worktrees/issue-project11-rolker-ben_project11-36/platforms_ws/install/ben_project11/share/ben_project11/config/ben.rviz --ros-args
+[planner_server-13] [WARN] [1796472174.819512022] [ben.planner_server]: GridBasedplugin failed to plan from (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00) to (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00): "Costmap timed out waiting for update"
+[planner_server-13] [WARN] [1796472174.819583354] [ben.planner_server]: [compute_path_through_poses] [ActionServer] Aborting handle. error_code:307, error_msg:'GridBasedplugin failed to plan from (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00) to (0.00, 0
+[planner_server-13] [WARN] [1796472180.812923525] [ben.planner_server]: GridBasedplugin failed to plan from (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00) to (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00): "Costmap timed out waiting for update"
+[planner_server-13] [WARN] [1796472180.812987631] [ben.planner_server]: [compute_path_through_poses] [ActionServer] Aborting handle. error_code:307, error_msg:'GridBasedplugin failed to plan from (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00) to (0.00, 0
+[planner_server-13] [WARN] [1796472186.812937226] [ben.planner_server]: GridBasedplugin failed to plan from (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00) to (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00): "Costmap timed out waiting for update"
+[planner_server-13] [WARN] [1796472186.812999181] [ben.planner_server]: [compute_path_through_poses] [ActionServer] Aborting handle. error_code:307, error_msg:'GridBasedplugin failed to plan from (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00) to (0.00, 0
+[controller_server-11] [WARN] [1796472188.646307305] [ben.local_costmap.local_costmap]: The get datasets server hasn't replied for more than 5s, 1 requests were discarded, the discarded requests numbers are:
+[planner_server-13] [WARN] [1796472192.812951299] [ben.planner_server]: GridBasedplugin failed to plan from (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00) to (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00): "Costmap timed out waiting for update"
+[planner_server-13] [WARN] [1796472192.813016492] [ben.planner_server]: [compute_path_through_poses] [ActionServer] Aborting handle. error_code:307, error_msg:'GridBasedplugin failed to plan from (0.00, 0.00) [q: 0.00, 0.00, 0.00, 1.00] (yaw: 0.00) to (0.00, 0
+[mission_manager-5] [INFO] [1796472199.365620706] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796472199.366279829] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796472199.366375380] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796472199.366437120] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [INFO] [1796472199.367107585] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796472199.367136262] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [WARN] [1796472199.367196852] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796472199.367684701] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796472199.368289051] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796472199.811911140] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[ERROR] [joy_to_helm-29]: process has died [pid 2266439, exit code -2, cmd '/home/roland/project11/rolling/core/install/joy_to_helm/lib/joy_to_helm/joy_to_helm --ros-args -r __node:=joy_to_helm -r __ns:=/ben -p use_sim_time:=False --params-file /home/roland/pr
+[ERROR] [command_bridge_sender-27]: process has died [pid 2266418, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_sender --ros-args -r __node:=command_bridge_sender -r __ns:=/ben -p use_sim_time:
+[ERROR] [command_bridge_receiver-3]: process has died [pid 2266378, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_receiver --ros-args -r __node:=command_bridge_receiver -r __ns:=/ben -p use_sim_
+[ERROR] [asv_sim-23]: process has died [pid 2266404, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/asv_sim/lib/asv_sim/asv_sim --ros-args -r __node:=asv_sim -p use_sim_time:=False --params-file /home/roland/project11/worktrees/issue-proj
+[ERROR] [mbes_sim-24]: process has died [pid 2266409, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/mbes_sim/lib/mbes_sim/mbes_sim --ros-args -r __node:=mbes_sim -r __ns:=/ -p use_sim_time:=False --params-file /home/roland/project11/work
+[ERROR] [manda_coverage_action_server-15]: process has died [pid 2266390, exit code -2, cmd '/home/roland/project11/rolling/core/install/manda_coverage/lib/manda_coverage/manda_coverage_action_server --ros-args --log-level info --ros-args -r __node:=manda_cove
+[bt_navigator-16] [WARN] [1796472200.870687373] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:307, error_msg:''.
+[ERROR] [joint_state_publisher-2]: process has died [pid 2266377, exit code -2, cmd '/opt/ros/rolling/lib/joint_state_publisher/joint_state_publisher --ros-args -r __node:=joint_state_publisher -r __ns:=/ben -p use_sim_time:=False'].
+[controller_server-11] 2026-12-05T12:03:20.966212Z  INFO ThreadId(26) zenoh::api::session: close session zid=8f757e8e4263718d6009c2d14f72861d
+[ERROR] [s57_grids_node-10]: process has died [pid 2266385, exit code -9, cmd '/home/roland/project11/rolling/core/install/s57_grids/lib/s57_grids/s57_grids_node --ros-args -r __node:=s57_grids -r __ns:=/ben/s57 -p use_sim_time:=False --params-file /home/rolan

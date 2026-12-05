@@ -1,0 +1,19 @@
+{"ev": "start", "mode": "sim", "t": 1796465950.188, "rmw": "rmw_zenoh_cpp", "domain": "74"}
+{"ev": "created", "client": "c", "t": 1796465950.195}
+{"ev": "grid_set", "set": "early", "t": 1796465950.249}
+{"ev": "ready", "client": "c", "t": 1796465950.249}
+{"ev": "grid", "set": "early", "label": "US5PSMBC", "t": 1796465950.459}
+{"seq": 1, "latency": 0.21, "ev": "reply", "client": "c", "t": 1796465950.459}
+{"ev": "grid", "set": "early", "label": "US5PSMBD", "t": 1796465950.547}
+{"ev": "grid", "set": "early", "label": "US5PSMCE", "t": 1796465950.647}
+{"seq": 2, "latency": 0.211, "ev": "reply", "client": "c", "t": 1796465950.669}
+{"ev": "grid", "set": "early", "label": "US5PSMBE", "t": 1796465950.739}
+{"seq": 3, "latency": 0.193, "ev": "reply", "client": "c", "t": 1796465950.862}
+{"ev": "grid", "set": "early", "label": "US3MA1CC", "t": 1796465950.956}
+{"ev": "grid", "set": "early", "label": "US4NH1BD", "t": 1796465951.917}
+{"ev": "grid", "set": "early", "label": "US5PSMCC", "t": 1796465952.049}
+{"ev": "grid", "set": "early", "label": "US5PSMCD", "t": 1796465952.154}
+{"ev": "grid", "set": "early", "label": "US2ATLPD", "t": 1796465952.832}
+{"ev": "grid", "set": "early", "label": "US2EC03M", "t": 1796465953.887}
+{"ev": "grid", "set": "early", "label": "US2EC04M", "t": 1796465956.967}
+{"ev": "end", "t": 1796465972.652, "summary": [{"client": "c", "first_ready_s": 0.05, "ready_at_end": true, "sent": 108, "replies": 107, "pruned": 0, "notready": 0, "readiness_changes": 0, "lat_p50": 0.205, "lat_p99": 0.404, "lat_max": 0.437}, {"grids_early": ["US2ATLPD", "US2EC03M", "US2EC04M", "US3MA1CC", "US4NH1BD", "US5PSMBC", "US5PSMBD", "US5PSMBE", "US5PSMCC", "US5PSMCD", "US5PSMCE"], "grids_late": []}]}

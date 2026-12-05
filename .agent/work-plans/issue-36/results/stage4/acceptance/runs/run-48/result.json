@@ -1,0 +1,36 @@
+{
+ "start_fix": [
+  43.07339731292106,
+  -70.71040318292512
+ ],
+ "heading": 81.0,
+ "first": [
+  43.073453730957944,
+  -70.70991738185859
+ ],
+ "last": [
+  43.07367940310549,
+  -70.70797417759249
+ ],
+ "command": "replace_task mission_plan [{\"type\": \"SurveyPattern\", \"label\": \"issue36_set\", \"speed\": 4.0, \"priority\": 0, \"children\": [{\"type\": \"TrackLine\", \"label\": \"issue36_line\", \"speed\": 4.0, \"children\": [{\"type\": \"Waypoint\", \"label\": \"start\", \"latitude\": 43.073453730957944, \"longitude\": -70.70991738185859}, {\"type\": \"Waypoint\", \"label\": \"end\", \"latitude\": 43.07367940310549, \"longitude\": -70.70797417759249}]}]}]",
+ "accepted": true,
+ "sent": 1,
+ "accept_s": 0.5,
+ "reached": true,
+ "travelled": 171.5,
+ "distance_to_end": 28.5,
+ "line_status": "",
+ "watched_s": 53.0,
+ "tasks": [
+  "done_hover",
+  "issue36_set",
+  "issue36_set/issue36_line"
+ ],
+ "probe": {},
+ "line_path_sent": true,
+ "line_task_done": false,
+ "followed": true,
+ "at_end_without_following_s": null,
+ "received_plans": 2,
+ "outcome": "line_reached"
+}
