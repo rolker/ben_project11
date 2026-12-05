@@ -27,8 +27,10 @@ What is checked:
   20.0 from 1.5 on, and both planner_server descriptions carry it (the
   override after the file, so that it wins);
 - the RMW warning of ben_core_launch.py: rmw_warning gives a message for an
-  unset RMW and for rmw_fastrtps_cpp and rmw_zenoh_cpp and none for
-  rmw_cyclonedds_cpp; the
+  unset RMW and for rmw_fastrtps_cpp and rmw_zenoh_cpp, and for
+  rmw_cyclonedds_cpp with a CYCLONEDDS_URI that is unset, a file or does not
+  name the loopback interface, and none for rmw_cyclonedds_cpp with the
+  sim's URI; the
   launch description runs it only when is_simulator is true (evaluated
   through a LaunchContext), so the real boat (is_simulator false) logs
   nothing;
@@ -673,8 +675,20 @@ def test_rmw_warning_for_other_rmws(rmw):
     assert 'ben_project11#35' in message and 'ben_project11#36' in message
 
 
-def test_no_rmw_warning_on_cyclone():
-    assert load('ben_core_launch.py').rmw_warning('rmw_cyclonedds_cpp') is None
+def test_no_rmw_warning_on_cyclone_with_the_sim_uri():
+    assert load('ben_core_launch.py').rmw_warning('rmw_cyclonedds_cpp', SIM_URI) is None
+
+
+@pytest.mark.parametrize('uri', [
+    None, '', '/home/user/cyclonedds.xml',
+    '<CycloneDDS><Domain><Discovery><ParticipantIndex>none</ParticipantIndex>'
+    '</Discovery></Domain></CycloneDDS>',
+])
+def test_rmw_warning_on_cyclone_off_loopback(uri):
+    # Cyclone without the sim's loopback interface goes out on the LAN.
+    message = load('ben_core_launch.py').rmw_warning('rmw_cyclonedds_cpp', uri)
+    assert 'CYCLONEDDS_URI' in message and 'LAN' in message
+    assert 'start_ben_sim.bash' in message and 'ben_project11#36' in message
 
 
 class Recorder:
@@ -685,24 +699,27 @@ class Recorder:
         self.warnings.append(message)
 
 
-@pytest.mark.parametrize('is_simulator, rmw, warned', [
-    ('false', None, False),             # the real boat: never warned, whatever its RMW
-    ('false', 'rmw_fastrtps_cpp', False),
-    ('False', None, False),
-    ('true', None, True),               # the sim on Fast DDS
-    ('true', 'rmw_fastrtps_cpp', True),
-    ('True', 'rmw_fastrtps_cpp', True),
-    ('true', 'rmw_zenoh_cpp', True),
-    ('true', 'rmw_cyclonedds_cpp', False),   # the sim through start_ben_sim.bash
+@pytest.mark.parametrize('is_simulator, rmw, uri, warned', [
+    ('false', None, None, False),       # the real boat: never warned, whatever its RMW
+    ('false', 'rmw_fastrtps_cpp', None, False),
+    ('false', 'rmw_cyclonedds_cpp', None, False),
+    ('False', None, None, False),
+    ('true', None, None, True),         # the sim on Fast DDS
+    ('true', 'rmw_fastrtps_cpp', SIM_URI, True),
+    ('True', 'rmw_fastrtps_cpp', None, True),
+    ('true', 'rmw_zenoh_cpp', None, True),
+    ('true', 'rmw_cyclonedds_cpp', None, True),       # Cyclone on the LAN
+    ('true', 'rmw_cyclonedds_cpp', SIM_URI, False),   # the sim through start_ben_sim.bash
 ])
-def test_rmw_warning_only_for_the_sim(monkeypatch, is_simulator, rmw, warned):
+def test_rmw_warning_only_for_the_sim(monkeypatch, is_simulator, rmw, uri, warned):
     module = load('ben_core_launch.py')
     recorder = Recorder()
     monkeypatch.setattr(module, 'get_logger', lambda name: recorder)
-    if rmw is None:
-        monkeypatch.delenv('RMW_IMPLEMENTATION', raising=False)
-    else:
-        monkeypatch.setenv('RMW_IMPLEMENTATION', rmw)
+    for name, value in (('RMW_IMPLEMENTATION', rmw), ('CYCLONEDDS_URI', uri)):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
     [guard] = [e for e in module.generate_launch_description().entities
                if isinstance(e, OpaqueFunction)]
     context = LaunchContext()

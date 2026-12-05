@@ -18,22 +18,33 @@ from launch_ros.actions import SetParametersFromFile
 from launch_ros.substitutions import FindPackageShare
 
 CYCLONE = 'rmw_cyclonedds_cpp'
+# What start_ben_sim.bash's CYCLONEDDS_URI holds to keep Cyclone on loopback.
+LOOPBACK = '<NetworkInterface name="lo" multicast="true"/>'
 
 
-def rmw_warning(rmw_implementation):
-  """Return the warning for a sim on another RMW than rmw_cyclonedds_cpp, or None."""
-  if rmw_implementation == CYCLONE:
-    return None
-  return (
-    f'RMW_IMPLEMENTATION is {rmw_implementation or "unset (Fast DDS)"}: the ben sim is '
-    f'meant to run on {CYCLONE}: start it with `ros2 run ben_project11 start_ben_sim.bash`; '
-    'on Fast DDS Nav2 bringup stalls (ben_project11#35), and on rmw_zenoh_cpp the chart '
-    'grids can be lost (ben_project11#36)')
+def rmw_warning(rmw_implementation, cyclonedds_uri=None):
+  """Return the warning for a sim not started as start_ben_sim.bash starts it, or None.
+
+  None only on rmw_cyclonedds_cpp with a CYCLONEDDS_URI that keeps Cyclone on
+  loopback. A URI given as a file is not read: it is warned about as well.
+  """
+  if rmw_implementation != CYCLONE:
+    return (
+      f'RMW_IMPLEMENTATION is {rmw_implementation or "unset (Fast DDS)"}: the ben sim is '
+      f'meant to run on {CYCLONE}: start it with `ros2 run ben_project11 start_ben_sim.bash`; '
+      'on Fast DDS Nav2 bringup stalls (ben_project11#35), and on rmw_zenoh_cpp the chart '
+      'grids can be lost (ben_project11#36)')
+  if LOOPBACK not in (cyclonedds_uri or ''):
+    return (
+      f'CYCLONEDDS_URI is {cyclonedds_uri or "unset"}, not the ben sim\'s loopback '
+      'configuration: the sim\'s traffic, chart grids included, may go out on the LAN '
+      '(ben_project11#36); start it with `ros2 run ben_project11 start_ben_sim.bash`')
+  return None
 
 
 def warn_if_not_cyclone(context):
-  """Log rmw_warning() for this process's RMW. Run only when is_simulator is true."""
-  message = rmw_warning(os.environ.get('RMW_IMPLEMENTATION'))
+  """Log rmw_warning() for this process's RMW and URI. Run only when is_simulator is true."""
+  message = rmw_warning(os.environ.get('RMW_IMPLEMENTATION'), os.environ.get('CYCLONEDDS_URI'))
   if message:
     get_logger('ben_core_launch').warning(message)
   return []

@@ -50,7 +50,9 @@
 #
 # Running `ros2 launch marine_simulation simulator_launch.py` directly is the
 # opt-out: whatever RMW the shell has (Fast DDS by default, where Nav2
-# bringup stalls). ben_core_launch.py warns when the sim is not on Cyclone.
+# bringup stalls). ben_core_launch.py warns when the sim is not on Cyclone,
+# or is on Cyclone without a CYCLONEDDS_URI naming lo (it then goes out on
+# the LAN).
 #
 # Other shells (a separately started CAMP, ros2 CLI, rviz) join the sim with
 #   source "$(ros2 pkg prefix ben_project11)/lib/ben_project11/ben_sim_env.bash"
