@@ -439,3 +439,24 @@ Specialists: static (bash -n clean; colcon test 109 passed, 0 failures; shellche
 - [x] (suggestion) `assert_discovery_named` with an unset value checks for the literal `...=None`, so its negative assertion is vacuous in the None cases; assert the prefix is absent — `test/test_launch_and_config.py:532-535`
 - [x] (suggestion) The pre-launch signal test depends on the stub's `sleep 1` (a loaded runner can reach the launch first); use a handshake file. The held-signal test only checks `on_signal` extracted by sed, not the forward at line 154 — `test/test_launch_and_config.py:566-568,678-704`
 - [x] (suggestion) README says `ben_sim_env.bash` names each inherited value it replaces, but it replaces `RMW_IMPLEMENTATION` silently; name it as `start_ben_sim.bash` does, or reword — `README.md:68`, `scripts/ben_sim_env.bash:30`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-05 18:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-36 at `55e9ffc`
+**Addressed**: Local Review (Pre-Push) at `53de499` (2026-12-05 17:51 -05:00)
+**Commits**: 65777e8, 6bc211a, f24cf0d, 9565b1c, 55e9ffc
+
+### Actions
+- [x] (must-fix) Lost signal at the launch job's start: the parent writes the signal to a marker file in a private `mktemp -d` directory before it forwards anything; the job resets its traps (`trap - INT QUIT TERM HUP`), reads the marker and exits 130 (INT) or 143 (TERM) instead of exec'ing launch. The direct forward stays. Two more loss paths came up while measuring and are fixed in the same commit: (1) after `trap - INT`, the job's bash still catches INT itself (SigCgt bit set) and drops it at the exec, so `forward()` sends INT as TERM while the job's command line is still the script's (TERM has its default disposition there); (2) an EXIT trap for the cleanup made bash catch TERM in the job too (12/1000 lost with it), so there is no EXIT trap and `end()` removes the directory on every exit path (package missing, pre-launch signal, launch exit). Comments and header corrected — `scripts/start_ben_sim.bash` (65777e8)
+- [x] (suggestion) `rmw_warning` parses the URI: warns unless the `NetworkInterface` list of the Domains that apply to the active domain (`ROS_DOMAIN_ID`; no id or `any` apply to all) is exactly `lo`; comments dropped, attribute order and namespace ignored; `NetworkInterfaceAddress`, a file or non-XML warns. 9 no-warning and 13 warning cases — `launch/ben_core_launch.py`, `README.md` (6bc211a)
+- [x] (suggestion) `assert_discovery_named` asserts the line's prefix is absent when the value should not be named — `test/test_launch_and_config.py` (f24cf0d)
+- [x] (suggestion) Pre-launch signal test: the stub holds the package check until the test writes `pkg_go` after sending its signal. Held-signal test: runs the script's own signal functions and launch block (from `launching=1` to the held-signal line, guarded to end at `forward "$pending"`), wraps `forward` to record what that line passes, and checks the marker and that launch never ran; a new test checks INT goes as TERM before the exec and as INT after it; every start_ben_sim run asserts its marker directory is gone — `test/test_launch_and_config.py` (65777e8)
+- [x] (suggestion) `ben_sim_env.bash` now names an inherited RMW other than Cyclone on stderr; the README lists what it names; test asserts it — `scripts/ben_sim_env.bash`, `README.md` (9565b1c)
+
+### Verification
+- Race reproduction, the reviewer's method: a stub `ros2` whose `launch` is `exec sleep 30`; the signal sent to the script 0 to 0.3 ms after it prints its join line; lost = the script still running 3 s later. Before (43343a3's script): TERM 1/400, 0/400, 3/1000, 0/1000 (4 of 2800); INT 3/400, 31/400, 17/400, 22/400 (73 of 1600). First attempt (marker plus an EXIT trap): TERM 12/1000 and 7/400 lost, INT 2/400. Final (65777e8): TERM 0/1000, INT 0/1000 and 0/400, HUP 0/400. No marker directory and no `sleep 30` left after the runs.
+- `colcon test --packages-select ben_project11 --parallel-workers 4`: 127 tests, 0 errors, 0 failures, 0 skipped, 4 consecutive runs.
+- No sim run. No processes left; no untracked `review-*` files; scratch files removed; nothing pushed.
