@@ -267,3 +267,19 @@ Mode B fixed here; Stage 3 waits for s57_tools#70. This applies the owner's Stag
     - Run 21 is an A variant: every grid was received but the costmap was still not current, 3 `get_datasets` replies were lost, and the navigator ended without failing the line, so the boat drifted.
 - **NavigatorMutex** is recorded only.
 - **Cleanup.** Nothing is left running, and no domain is held. Each run's own router was started and stopped on 7447. Nothing was pushed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-05 09:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: retry, carrying the owner's direction from s57_tools#70, where he stopped tiling: "There is a plan to change how charts are used and we don't have to use zenoh.")
+**After**: phase-failed
+**Phase**: implement
+**Decision**: retry
+
+s57_tools#70 is stopped, so Stage 3 no longer waits on it. Mode A, the lost grids, comes from rmw_zenoh 0.14.2's defaults (s57_tools#70 step 1, d6b8e91). The owner says the sims need not use rmw_zenoh.
+
+Next stage: run the ben sim on rmw_cyclonedds_cpp, which passed 30 of 30 bringups in #35.
+- First, 5 runs with the Stage 3 driver (1c9005b), using the param fix 7777499. Check whether every grid arrives, whether S57Layer becomes current, and whether the line is followed.
+- If all 5 pass, make Cyclone the sim's RMW in `start_ben_sim.bash` and `ben_sim_env.bash`. The router steps go, and the READMEs are updated. Then run the 10-of-10 Stage 3 acceptance.
+- If Cyclone fails differently, stop and report.
