@@ -14,7 +14,8 @@
 #   4. runs `ros2 launch marine_simulation simulator_launch.py "$@"` in the
 #      background, forwards INT and TERM to it, and HUP as TERM (launch has
 #      no SIGHUP handler), and exits with its status. A signal that arrives
-#      before the launch starts ends the script (130, 143, 129).
+#      before the launch starts ends the script (130, 143, 129); one that
+#      arrives while it is being started is forwarded as TERM.
 #
 # Why Cyclone: on Fast DDS Nav2 bringup stalls (ben_project11#35); on
 # rmw_zenoh 0.14.2's default config the chart grids (87 to 251 MB) are lost
@@ -116,9 +117,11 @@ say "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0 (unset)}"
 say "other shells join with: source \"$(ros2 pkg prefix ben_project11)/lib/ben_project11/ben_sim_env.bash\""
 
 # Signals: before the launch starts, end the script; while it is being
-# started, hold the signal and forward it once its pid is known; after,
-# forward it. Installed before the child starts, so no signal finds the
-# default disposition.
+# started, hold the signal and forward it as TERM once its pid is known;
+# after, forward it. A held signal goes as TERM because the job may not yet
+# have run its `trap - INT QUIT` (below): INT would still be ignored there
+# and lost, TERM is not. Installed before the child starts, so no signal
+# finds the default disposition.
 launch_pid=""
 launching=""
 pending=""
@@ -126,7 +129,7 @@ on_signal() {   # $1: the signal to forward; $2: the exit status before the laun
   if [ -n "$launch_pid" ]; then
     kill "-$1" "$launch_pid" 2>/dev/null
   elif [ -n "$launching" ]; then
-    pending=$1
+    pending=TERM
   else
     exit "$2"
   fi
