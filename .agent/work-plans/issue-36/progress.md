@@ -132,3 +132,21 @@ The plan is well staged, its code claims hold, and it respects the owner's defer
 **Decided-by**: host (orchestrator: Plan Review 43bcc6b needs-work; revise with its four fixes: full ROS chain through ui plus overlays in steps 1 and 7; repeat rule per mode (each mode seen >= 2 runs or 10 runs total, single-run modes reported unconfirmed); probe adds a client created before its server, and a no-repro result reads "not reproduced outside the costmap", with rmw_zenoh debug logs from the stuck process; driver must never pkill rmw_zenohd. s57_tools as the s57 repo is settled by the code, not an owner question.)
 **After**: plan
 **Decision**: revise
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-05 04:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-36/plan.md` at `cbe78ba`
+
+Revision 2 applies Plan Review 43bcc6b's four fixes, as recorded in Checkpoint cba898a:
+
+1. **Full chain.** Steps 1 and 7 source the full chain through ui (`ROS_CHAIN`), then the overlays. `env.sh` is used only for the build.
+2. **Repeat rule.** It is counted per mode: each mode seen needs at least 2 runs, or there are 10 runs in all. A mode seen once is reported as unconfirmed.
+3. **The probe.**
+   - It adds a client created before its server.
+   - If no probe sticks, the result reads "not reproduced outside the costmap".
+   - rmw_zenoh debug logs from the stuck controller_server settle the cause.
+4. **The router.** The driver never runs `pkill rmw_zenohd`. A leak is reported, not killed.
+
+The open question on s57_tools as the s57 repo is dropped, because the code settles it.
