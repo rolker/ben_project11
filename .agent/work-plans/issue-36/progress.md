@@ -479,3 +479,11 @@ All 5 round-2 items are addressed as the Implementation entry 02688c5 says.
 
 ### Findings
 - [ ] (suggestion) The header says a signal during the job's start ends it with 130 for INT, but INT is forwarded as TERM while the job is still bash, which can end it with 143 first (19 of 300 here; the held-signal test already accepts {130, 143}). Say "130 for INT, or 143 when the forwarded TERM ends the job first" — `scripts/start_ben_sim.bash:17-19`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-05 12:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: round-3 pre-push review e034006 approves, with 0 must-fix and ship recommended. Its one suggestion is wording only, in the start_ben_sim.bash header at lines 17-19: an INT during the start can end with 143. It is carried to the post-push review.)
+**After**: publish
+**Decision**: publish
