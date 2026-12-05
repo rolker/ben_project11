@@ -1,0 +1,41 @@
+[controller_server-11] 2026-12-05T10:12:45.328931Z  INFO ThreadId(02) zenoh::net::runtime: Using ZID: 4a3c9198986cf42c97fee4c503dae58f
+[controller_server-11] 2026-12-05T10:12:45.332143Z  INFO ThreadId(02) zenoh::net::runtime::orchestrator: Zenoh can be reached at: tcp/127.0.0.1:44005
+[mission_manager-5] [INFO] [1796465566.102214625] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796465566.111183536] [ben.mission_manager]: Goal rejected :(
+[mission_manager-5] [INFO] [1796465576.902100426] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796465576.902774173] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796465576.902996824] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [INFO] [1796465576.904506790] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796465576.904547933] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796465576.905179102] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796465576.907006422] [ben.bt_task_navigator]: TaskNavigator: Received goal: 3 tasks
+[bt_navigator-16] [ERROR] [1796465576.907047411] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[mission_manager-5] [INFO] [1796465576.907025585] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [WARN] [1796465576.907303664] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796465576.907941764] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796465576.908539030] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[mission_manager-5] [INFO] [1796465576.908624626] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [ERROR] [1796465577.411334617] [ben.bt_task_navigator_run_tasks_rclcpp_node]: IsPathValid service failed to validate path
+[ERROR] [rviz2-30]: process has died [pid 1998823, exit code -6, cmd '/opt/ros/rolling/lib/rviz2/rviz2 -d /home/roland/project11/worktrees/issue-project11-rolker-ben_project11-36/platforms_ws/install/ben_project11/share/ben_project11/config/ben.rviz --ros-args
+[controller_server-11] [ERROR] [1796465773.409247316] [ben.controller_server]: Resulting plan has 0 poses in it.
+[controller_server-11] [WARN] [1796465773.409343928] [ben.controller_server]: [follow_path] [ActionServer] Aborting handle. error_code:103, error_msg:'Resulting plan has 0 poses in it.'.
+[mission_manager-5] [INFO] [1796465779.643424981] [ben.mission_manager]: mission_manager: sending goal:
+[mission_manager-5] [INFO] [1796465779.644361840] [ben.mission_manager]: mission_manager: sending goal:
+[bt_navigator-16] [INFO] [1796465779.644746312] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796465779.644811716] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [INFO] [1796465779.645199303] [ben.bt_task_navigator]: TaskNavigator: Received goal: 1 tasks
+[bt_navigator-16] [ERROR] [1796465779.645244316] [NavigatorMutex]: Major error! Navigation requested while another navigation task is in progress! This likely occurred from an incorrectimplementation of a navigator plugin.
+[bt_navigator-16] [WARN] [1796465779.645335002] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:0, error_msg:''.
+[mission_manager-5] [INFO] [1796465779.645602363] [ben.mission_manager]: Goal accepted :)
+[mission_manager-5] [INFO] [1796465779.646405126] [ben.mission_manager]: Goal accepted :)
+[bt_navigator-16] [INFO] [1796465779.905312097] [ben.bt_task_navigator]: TaskNavigator: Preempting goal
+[ERROR] [command_bridge_sender-27]: process has died [pid 1998808, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_sender --ros-args -r __node:=command_bridge_sender -r __ns:=/ben -p use_sim_time:
+[ERROR] [command_bridge_receiver-3]: process has died [pid 1998778, exit code -2, cmd '/home/roland/project11/rolling/core/install/command_bridge/lib/command_bridge/command_bridge_receiver --ros-args -r __node:=command_bridge_receiver -r __ns:=/ben -p use_sim_
+[ERROR] [asv_sim-23]: process has died [pid 1998800, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/asv_sim/lib/asv_sim/asv_sim --ros-args -r __node:=asv_sim -p use_sim_time:=False --params-file /home/roland/project11/worktrees/issue-proj
+[ERROR] [joy_to_helm-29]: process has died [pid 1998818, exit code -2, cmd '/home/roland/project11/rolling/core/install/joy_to_helm/lib/joy_to_helm/joy_to_helm --ros-args -r __node:=joy_to_helm -r __ns:=/ben -p use_sim_time:=False --params-file /home/roland/pr
+[ERROR] [detections_to_pointcloud-25]: process has died [pid 1998802, exit code -2, cmd '/home/roland/project11/rolling/sensors/install/cube_bathymetry/lib/cube_bathymetry/detections_to_pointcloud --ros-args -r __node:=detections_to_pointcloud -r __ns:=/ben/se
+[ERROR] [mbes_sim-24]: process has died [pid 1998801, exit code -2, cmd '/home/roland/project11/rolling/simulation/install/mbes_sim/lib/mbes_sim/mbes_sim --ros-args -r __node:=mbes_sim -r __ns:=/ -p use_sim_time:=False --params-file /home/roland/project11/work
+[ERROR] [joint_state_publisher-2]: process has died [pid 1998777, exit code -2, cmd '/opt/ros/rolling/lib/joint_state_publisher/joint_state_publisher --ros-args -r __node:=joint_state_publisher -r __ns:=/ben -p use_sim_time:=False'].
+[ERROR] [s57_grids_node-10]: process has died [pid 1998785, exit code -2, cmd '/home/roland/project11/rolling/core/install/s57_grids/lib/s57_grids/s57_grids_node --ros-args -r __node:=s57_grids -r __ns:=/ben/s57 -p use_sim_time:=False --params-file /home/rolan
+[controller_server-11] 2026-12-05T10:16:21.378528Z  INFO ThreadId(16) zenoh::api::session: close session zid=4a3c9198986cf42c97fee4c503dae58f
+[bt_navigator-16] [WARN] [1796465781.407345161] [ben.bt_task_navigator]: [run_tasks] [ActionServer] Aborting handle. error_code:103, error_msg:''.
