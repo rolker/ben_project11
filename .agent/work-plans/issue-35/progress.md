@@ -827,3 +827,24 @@ Verified: `colcon test --packages-select ben_project11` on Rolling (ROS_DOMAIN_I
 - `./test.sh --packages-select ben_project11` on Rolling, ROS_DOMAIN_ID=150 (checked free): 81 tests, 0 errors, 0 failures, 0 skipped.
 - Real check (domain 150, 7447 free first, full rolling chain): start_ben_sim.bash started its router, the sim ran 40 s, INT to the process group (as a tty Ctrl-C) ended it in 8 s with exit 0; router stopped, 7447 free, no process left in the group, no rmw_zenohd left. The 20/20 series was not rerun.
 - Fix to my own slip: an intermediate commit dropped the script's exec bit; amended before the next commit, so no commit in the branch carries the mode change.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 19:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-35 at `2a0347d`
+**Base**: origin/rolling
+**Depth**: Light (reason: fix-round delta since 0ce2080, per handoff; no cold read)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Checked the delta bc90b7c, 2c8d77a, b768686, d76c759, 1034e23 (and entry 2a0347d) against round 1's five findings; all five addressed:
+the router pgid is set at spawn and cleared only on the lost race, with `ss` required (exit 2); the launch and the router run with INT/QUIT restored; the traps go in before any child starts, a signal before the launch exits 130/143/129 and a signal while it starts is held and forwarded; the double INT is documented as a known limit; ben_sim_env.bash unsets the overrides, and the README says so.
+Trap ordering: no regression found. setsid still execs without forking inside the `( trap - ...; exec setsid ... )` subshell, so `$!` is the pgid; the EXIT trap still runs on the trap's `exit`; forwarding during `wait` is unchanged.
+File modes: no commit in the delta changes a mode; both scripts are 100755 at HEAD.
+Tests: `colcon test --packages-select ben_project11` on Rolling (ROS_DOMAIN_ID=150, checked free): 81 tests, 0 failures, including the new stub-based tests of the script. Sim not run. shellcheck not installed.
+
+### Findings
+- [ ] No issues found. LGTM.
