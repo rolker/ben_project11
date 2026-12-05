@@ -78,3 +78,49 @@ The work runs in three stages.
 - **Stage 3:** at least 9 of 10 completions, with the results under `results/`.
 
 The s57 client is in rolker/s57_tools, not unh_marine_navigation. NavigatorMutex is logged by Nav2's NavigatorMuxer in bt_task_navigator. The likely cause is a same-navigator preempt, which is recorded only.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-05 04:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #36 — Ben sim on Rolling: missions do not complete (s57 client not ready, 0-pose plan, NavigatorMutex error)
+**Plan**: `.agent/work-plans/issue-36/plan.md` at `fe1f9c5`
+**Branch**: `feature/issue-36`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Staged investigation with an owner checkpoint; fixes go to owning repos as their own PRs. Matches the Issue Review's "tracking issue" reading. |
+| Issue alignment | Good | All three Issue Review actions are folded in (three-way split with repeats, simultaneous and delayed client probe on two RMWs, done = repeated line completions logged under `results/`). Serves: "The project11 milestone: the ben standalone sim on Rolling, which gates the default-branch switch. Neither goals nor a design document are set for project11", consistent with the Issue Review. |
+| File targeting | Needs work | Stage 1 sourcing (step 1) is incomplete; see finding 1. |
+| Consequences | Good | Manifest pins, upstream rmw_zenoh draft, Jazzy backport as follow-up. |
+| Principle alignment | Needs work | Evidence before claims: the probe's read-out over-concludes (finding 2). Owner deferrals respected. |
+| ADR compliance | Good | ADR-0013 and ADR-0012 addressed. |
+| ROS conventions | Good | No interface changes in Stage 1; fixes in owning packages with tests. |
+
+Code claims checked in `~/project11/rolling`: s57_layer's client is in `core/src/s57_tools/s57_layer/src/s57_layer.cpp` (origin rolker/s57_tools), created with `rclcpp::create_client` and no callback group (lines 138-140); 5 s prune and `service_is_ready` gate confirmed (272-301). `NavigatorMuxer::startNavigating` is at `nav2_core/behavior_tree_navigator.hpp:124` and logs under `NavigatorMutex` (129); `onGoalReceived` calls it after `goalReceived` (365-368); Rolling `TaskNavigator::goalReceived` returns true at admission, preempts included (task_navigator.cpp 151-165); mission_manager's cancel code is commented out (`updateNavigator`). `feasible_path_handler.cpp:260`, `run_tasks.xml` IsPathValid, `grid_publisher.cpp:153` and `demo_boats_selftest.py` `line_mission`/`mission_command`/`line_reached` all as cited. Both claims hold.
+
+### Findings
+
+1. **File targeting / overlay layering** — Step 1 says the sim's sources "come from `env.sh`: the chain, then this overlay". This worktree's `env.sh` sources only underlay, core, platforms and this overlay; it omits sensors, simulation and ui. `start_ben_sim.bash` checks for `marine_simulation` (simulation layer) and exits without it. `env.sh` is fine for `build.sh`, but the driver must source the full chain (as #35's harness did: `ROS_CHAIN` through `/home/roland/project11/rolling/ui`, then `OVERLAY`). Step 7 should likewise be: full chain, then fix overlays (core before simulation), then this worktree's `platforms_ws/install/local_setup.bash` last. State this in steps 1 and 7.
+2. **Principle alignment / probe read-out** — The probe is fair at the rmw level (rclpy and rclcpp both reach `rmw_service_server_is_available`, i.e. the rmw_zenoh graph cache), but not at the costmap's conditions: it runs in a separate, lightly loaded process, polls every 0.2 s (s57_layer checks readiness only when bounds need an update), and has no client created *before* the server, which is the likely order in the sim (costmap configures while s57_grids is still starting). Add a case (c), client created before s57_grids starts, and reword the "neither probe sticks" outcome as "not reproduced outside the costmap process" rather than "look at s57_layer": it still leaves rmw_zenoh-under-load open. Capturing rmw_zenoh graph-cache debug logging from the costmap's process in a stuck run would close that gap.
+3. **Issue alignment / classifying modes** — The error codes do separate 107 from 103, and the per-run s57 counters and the costmap-window bag give each failure a cause signature, so the driver can tell the modes apart. But "5 runs, 5 more if fewer than 2 fail" bounds the failure count, not per mode: if one mode appears once, its cause rests on n=1 again (the Issue Review's concern). Add: run until each observed mode has at least 2 instances or 10 runs total, and report a mode seen once as unconfirmed.
+4. **Constraints / nothing left running** — The plan says only a router the run started is stopped, but #35's harness, which the driver is modelled on, falls back to `pkill -INT -x rmw_zenohd` (line 100), which would kill the shared host router or another user's. Drop that fallback in `mission_run.bash`; if no started-router pid is known, report the leak instead of killing.
+
+Constraints otherwise respected: the CAMP to mission_manager path is used as is, NavigatorMutex is record-only; #131 stays separate; `-j 4` (`MAKEFLAGS=-j4`, `--parallel-workers 4`, which `build.sh` passes through to colcon); runs are sequential on private domains.
+
+Open questions are posed correctly for the owner: Q1 (repo for the s57 fix) is now a confirmation, since the code is verified in rolker/s57_tools; Q2 (whether a TaskNavigator-side fix touches the deferred path) and Q3 (9/10 vs 10/10) are genuine owner decisions. Not answered here.
+
+### Summary
+
+The plan is well staged, its code claims hold, and it respects the owner's deferrals. Before Stage 1, fix the sourcing chain (the sim will not start from `env.sh` alone), tighten the probe and its read-out, add a per-mode repeat rule, and drop the global router kill.
+
+### Recommended Actions
+
+- [ ] Steps 1 and 7: source the full Rolling chain (through ui) then the overlays, not `env.sh`; keep `env.sh` for `build.sh` only.
+- [ ] Step 4: add a client-created-before-server case; read "no probe sticks" as "not reproduced outside the costmap", and capture rmw_zenoh graph logging in a stuck run.
+- [ ] Step 3: per-mode repeat rule (each observed mode at least twice, or 10 runs; once = unconfirmed).
+- [ ] `mission_run.bash`: no `pkill -x rmw_zenohd` fallback; stop only the router the run started.
