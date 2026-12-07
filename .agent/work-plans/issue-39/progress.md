@@ -290,3 +290,23 @@ Rejected: gemini F1 / codex F1 a third time (restore `rmw_cyclonedds_cpp` exec_d
 
 ### Findings
 - [ ] (suggestion) "the header of its `scripts/simulator.bash` gives their known limits": the header's "Known limits" list covers simulator.bash only, so "their" claims too much; "its known limits" or "the known limits" would be exact — `README.md:24`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 14:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aad85071e0d6e600f, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #40 at `9a00fcd`
+**Sources**: 2 (Local Review @ `9a00fcd` (covers `679c8e6` via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+No PR reviews or conversation comments. CI: one check-run, `build-and-test (jazzy)` on `9a00fcd`, not yet concluded ([run](https://github.com/rolker/ben_project11/actions/runs/47905637689/job/146929287955)); ci_wait is `never`. The previous Integrated Review's two README findings (Local Review (Pre-Push) @ `758e54e`, now stale) are fixed in c42f94c and a3bb220: README.md:16 ends "...and sources:" before the code block, and README.md:23-24 names the header of `scripts/simulator.bash`.
+
+### Findings
+- [ ] (suggestion, Local Review @ `9a00fcd`) "the header of its `scripts/simulator.bash` gives their known limits": that header's "Known limits" list covers simulator.bash only, so "their" claims too much; change to "its known limits" — `README.md:24`
+
+### False positives
+- (gemini F1 / codex F1, cross-model, rounds 1-3) Restore the `rmw_cyclonedds_cpp` exec_depend in `package.xml` — rejected by owner decision at the plan checkpoint; marine_simulation's package.xml declares it and its script selects the RMW, while this package only compares the RMW name as a string.
