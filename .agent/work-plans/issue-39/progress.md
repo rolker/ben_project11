@@ -349,7 +349,7 @@ Owner chose "Merge, leave F1": the one open finding (README.md:24 "their known l
 No PR reviews or conversation comments. CI: `build-and-test (jazzy)` on `9a00fcd` still not concluded ([run](https://github.com/rolker/ben_project11/actions/runs/47905637689/job/146929287955)); ci_wait is `never`. The README.md:24 "their/its known limits" nit was deferred by the owner at the 14:58 checkpoint ("Merge, leave F1") and is not re-listed.
 
 ### Findings
-- [ ] (suggestion, records-only, Local Review (cold read) @ `9a00fcd`) plan.md step 3 still says to keep the `rmw_cyclonedds_cpp` exec_depend, which contradicts the owner's later decision recorded at the plan checkpoint to drop it. Shipped code is unaffected; the owner decides whether to amend the plan text or leave it, since the checkpoint already records the decision — `.agent/work-plans/issue-39/plan.md:15`
+- [x] (suggestion, records-only, Local Review (cold read) @ `9a00fcd`) plan.md step 3 still says to keep the `rmw_cyclonedds_cpp` exec_depend, which contradicts the owner's later decision recorded at the plan checkpoint to drop it. Shipped code is unaffected; the owner decides whether to amend the plan text or leave it, since the checkpoint already records the decision — `.agent/work-plans/issue-39/plan.md:15` (deferred: owner chose Merge now; the plan checkpoint records the decision to drop the dependency)
 
 ### False positives
 - (codex, cold read; gemini F1 / codex F1 in earlier rounds) Must-fix: restore the `rmw_cyclonedds_cpp` exec_depend in `package.xml` — rejected by owner decision at the plan checkpoint; marine_simulation's package.xml declares it and its script selects the RMW, while this package only compares the RMW name as a string.
