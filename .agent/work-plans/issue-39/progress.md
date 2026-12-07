@@ -110,3 +110,13 @@ The plan is accurate against the code and complete; the only cross-repo mention 
 
 - [ ] Delete only the two named scripts; leave the tmux scripts in scripts/.
 - [ ] Decide on the `rmw_cyclonedds_cpp` exec_depend: drop it, or keep it with a comment giving the reason.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 14:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+Owner chose "Approve, drop the dep": implement the plan at 8a6ff46 with Plan Review F1 (delete only the two named scripts; scripts/ keeps the three tmux operator scripts) and F2 resolved by removing the rmw_cyclonedds_cpp exec_depend from package.xml (marine_simulation depends on it now; the boat does not need it). F3 (nightly tier 2 should use ros2 run marine_simulation simulator.bash) is for uma#457 Part 3, not this PR.
