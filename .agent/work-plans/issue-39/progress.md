@@ -310,3 +310,13 @@ No PR reviews or conversation comments. CI: one check-run, `build-and-test (jazz
 
 ### False positives
 - (gemini F1 / codex F1, cross-model, rounds 1-3) Restore the `rmw_cyclonedds_cpp` exec_depend in `package.xml` — rejected by owner decision at the plan checkpoint; marine_simulation's package.xml declares it and its script selects the RMW, while this package only compares the RMW name as a string.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 14:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+Owner chose "Merge, leave F1": the one open finding (README.md:24 "their known limits" should be "its known limits") is deferred, not fixed. The cold read runs before the merge. CI at the time: build-and-test (jazzy) in progress on 9a00fcd (run 47905637689).
