@@ -242,3 +242,13 @@ No PR reviews or conversation comments (no Copilot review requested; none expect
 
 ### False positives
 - (gemini F1 / codex F1, cross-model, rounds 1 and 2) Restore the `rmw_cyclonedds_cpp` exec_depend in `package.xml` — rejected by owner decision at the plan checkpoint; marine_simulation's package.xml declares it, its script is what selects the RMW, and this package only compares the RMW name as a string, so dropping the dependency cannot leave the sim without Cyclone.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 14:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: address
+
+The two open findings are the round-2 README suggestions the owner already answered "Fix both, then publish" (README.md:15 sentence ends in "and" before the code block; README.md:23 should name scripts/simulator.bash's header as where the limits are). This records that answer for the fix round. CI on 617b2db: none (no check-runs).
