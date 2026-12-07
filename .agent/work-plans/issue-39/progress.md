@@ -65,3 +65,11 @@ issue: 39
 **Decision**: proceed
 
 Owner chose "Accept, plan next" for the Issue Review's Actions (rename every start_ben_sim.bash mention in ben_core_launch.py and its tests to ros2 run marine_simulation simulator.bash; README, package.xml comment, CMake install line; delete both scripts; delete script tests 450-819 and unused helpers, keep the RMW-warning tests; build and test with at most 2 jobs, no sim launch).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-07 14:05 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-39/plan.md` at `8a6ff46`
+
+Seven steps: delete both scripts, the CMake install block and the package.xml comment; point ben_core_launch.py (five mentions) and its three test assertions at `ros2 run marine_simulation simulator.bash`; delete the script tests (lines 450-819) but keep `SIM_URI`, which the RMW-warning tests use; prune unused imports and docstring; rewrite the README to point to marine_simulation; build and test with 2 jobs, never launching the sim. No open questions.
