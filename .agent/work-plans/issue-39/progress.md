@@ -252,3 +252,21 @@ No PR reviews or conversation comments (no Copilot review requested; none expect
 **Decision**: address
 
 The two open findings are the round-2 README suggestions the owner already answered "Fix both, then publish" (README.md:15 sentence ends in "and" before the code block; README.md:23 should name scripts/simulator.bash's header as where the limits are). This records that answer for the fix round. CI on 617b2db: none (no check-runs).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 14:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac8a1b9689bfb4a6d, resume 2 of 3)
+
+**PR**: #40 at `a3bb220`
+**Addressed**: Integrated Review at `617b2db` (2026-12-07 14:54 -05:00)
+**Commits**: c42f94c, a3bb220
+
+### Actions
+- [x] The joining sentence now ends "...does not set it) and sources:" before the code block — `README.md:17`
+- [x] The README now says marine_simulation's README describes both scripts and the header of its `scripts/simulator.bash` gives their known limits (its "Known limits:" section, checked) — `README.md:23`
+
+Tests:
+- `./build.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 1 package finished
+- `./test.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 93 tests, 0 errors, 0 failures, 0 skipped
