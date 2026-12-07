@@ -139,3 +139,25 @@ Tests:
 - `./build.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 1 package finished
 - `./test.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 93 tests, 0 errors, 0 failures, 0 skipped (90 + 1 pytest; 100% tests passed out of 2)
 - `grep -rln "start_ben_sim\|ben_sim_env" . --exclude-dir=.git`: only files under `.agent/work-plans/` (issue-35, -36, -39 history)
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 14:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-39 at `514c2e8`
+**Base**: origin/rolling
+**Depth**: Deep (reason: 987 changed lines, mostly deletions of the two scripts and their tests)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Specialists: static analysis (pyflakes clean; flake8 indentation warnings are the file's pre-existing 2-space style; xmllint clean), governance (no project principles/ADRs; workspace principles pass), plan drift, Claude adversarial, cross-model gemini + codex (both complete).
+
+Rejected: gemini F1 / codex F1 (must-fix: restore `rmw_cyclonedds_cpp` exec_depend in package.xml, per plan step 3) — false positive: the owner's plan checkpoint (2026-12-07 14:07) chose to drop it; marine_simulation's package.xml line 45 now depends on it and this package only compares the name as a string. Gemini F3 (unused imports) — pyflakes clean. Gemini F4 (coordination dependency) — rolker/unh_marine_simulation#134 is merged and installs both scripts. Gemini F2 (SIM_URI hardcoded) — verified identical to simulator.bash's URI; accepted duplication.
+
+Note (not this branch): the hosted ~/project11/rolling/platforms install holds symlinks `lib/ben_project11/start_ben_sim.bash` and `ben_sim_env.bash`, which dangle after this merges and is pulled; the port session should remove them or rebuild ben_project11 clean.
+
+### Findings
+- [ ] (suggestion) Joining instructions no longer say the other shell needs the sim's `ROS_DOMAIN_ID` (old README did; simulator_env.bash leaves it as-is) — `README.md:15`
+- [ ] (suggestion) "Why not the others:" now follows the scripts sentence, so "others" reads ambiguously; say "Why not other RMWs:" — `README.md:25`
