@@ -159,7 +159,7 @@ Rejected: gemini F1 / codex F1 (must-fix: restore `rmw_cyclonedds_cpp` exec_depe
 Note (not this branch): the hosted ~/project11/rolling/platforms install holds symlinks `lib/ben_project11/start_ben_sim.bash` and `ben_sim_env.bash`, which dangle after this merges and is pulled; the port session should remove them or rebuild ben_project11 clean.
 
 ### Findings
-- [ ] (suggestion) Joining instructions no longer say the other shell needs the sim's `ROS_DOMAIN_ID` (old README did; simulator_env.bash leaves it as-is) — `README.md:15`
+- [x] (suggestion) Joining instructions no longer say the other shell needs the sim's `ROS_DOMAIN_ID` (old README did; simulator_env.bash leaves it as-is) — `README.md:15`
 - [ ] (suggestion) "Why not the others:" now follows the scripts sentence, so "others" reads ambiguously; say "Why not other RMWs:" — `README.md:25`
 
 ## Checkpoint
