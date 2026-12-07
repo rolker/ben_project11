@@ -171,3 +171,21 @@ Note (not this branch): the hosted ~/project11/rolling/platforms install holds s
 **Decision**: address
 
 Owner chose "Fix F1 and F2, publish": README.md:15, say the joining shell must use the sim's ROS_DOMAIN_ID (simulator_env.bash leaves it as it is); README.md:25, "Why not the others:" becomes "Why not other RMWs:". Then a quick re-review and publish.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 14:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ac8a1b9689bfb4a6d, resume 1 of 3)
+
+**Branch**: feature/issue-39 at `d407023`
+**Addressed**: Local Review (Pre-Push) at `514c2e8` (2026-12-07 14:11 -05:00)
+**Commits**: d8a3adf, d407023
+
+### Actions
+- [x] The joining instructions now say the other shell needs the sim's `ROS_DOMAIN_ID` (simulator.bash prints the domain; simulator_env.bash does not set it, checked in its source), following marine_simulation's README ("join with the same `ROS_DOMAIN_ID` and") — `README.md:15`
+- [x] "Why not the others:" is now "Why not other RMWs:" — `README.md:26`
+
+Tests:
+- `./build.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 1 package finished
+- `./test.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 93 tests, 0 errors, 0 failures, 0 skipped
