@@ -66,17 +66,17 @@ def active_domain_id(ros_domain_id):
 
 
 def rmw_warning(rmw_implementation, cyclonedds_uri=None, ros_domain_id=None):
-  """Return the warning for a sim not started as start_ben_sim.bash starts it, or None.
+  """Return the warning for a sim not started as simulator.bash starts it, or None.
 
   None only on rmw_cyclonedds_cpp with a CYCLONEDDS_URI whose interfaces for
-  the active domain (ROS_DOMAIN_ID, 0 when unset) are exactly lo, as
-  start_ben_sim.bash's are. A URI given as a file is not read: it is warned
-  about as well.
+  the active domain (ROS_DOMAIN_ID, 0 when unset) are exactly lo, as those of
+  `ros2 run marine_simulation simulator.bash` are. A URI given as a file is not
+  read: it is warned about as well.
   """
   if rmw_implementation != CYCLONE:
     return (
       f'RMW_IMPLEMENTATION is {rmw_implementation or "unset (Fast DDS)"}: the ben sim is '
-      f'meant to run on {CYCLONE}: start it with `ros2 run ben_project11 start_ben_sim.bash`; '
+      f'meant to run on {CYCLONE}: start it with `ros2 run marine_simulation simulator.bash`; '
       'on Fast DDS Nav2 bringup stalls (ben_project11#35), and on rmw_zenoh_cpp the chart '
       'grids can be lost (ben_project11#36)')
   interfaces = cyclone_interfaces(cyclonedds_uri or '', active_domain_id(ros_domain_id))
@@ -85,7 +85,7 @@ def rmw_warning(rmw_implementation, cyclonedds_uri=None, ros_domain_id=None):
       f'CYCLONEDDS_URI is {cyclonedds_uri or "unset"}, not the ben sim\'s loopback '
       'configuration (its only network interface for this domain lo): the sim\'s traffic, '
       'chart grids included, may go out on the LAN (ben_project11#36); start it with '
-      '`ros2 run ben_project11 start_ben_sim.bash`')
+      '`ros2 run marine_simulation simulator.bash`')
   return None
 
 
@@ -163,8 +163,9 @@ def generate_launch_description():
     is_simulator_arg,
     launch_robot_state_publisher_arg,
     params_file_arg,
-    # The sim runs on rmw_cyclonedds_cpp (start_ben_sim.bash); the real boat
-    # (is_simulator false) sets its RMW in its own start script.
+    # The sim runs on rmw_cyclonedds_cpp (ros2 run marine_simulation
+    # simulator.bash); the real boat (is_simulator false) sets its RMW in its
+    # own start script.
     OpaqueFunction(function=warn_if_not_cyclone, condition=IfCondition(is_simulator)),
     IncludeLaunchDescription(
       PythonLaunchDescriptionSource(
