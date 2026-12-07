@@ -120,3 +120,22 @@ The plan is accurate against the code and complete; the only cross-repo mention 
 **Decision**: proceed
 
 Owner chose "Approve, drop the dep": implement the plan at 8a6ff46 with Plan Review F1 (delete only the two named scripts; scripts/ keeps the three tmux operator scripts) and F2 resolved by removing the rmw_cyclonedds_cpp exec_depend from package.xml (marine_simulation depends on it now; the boat does not need it). F3 (nightly tier 2 should use ros2 run marine_simulation simulator.bash) is for uma#457 Part 3, not this PR.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-07 14:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-39 at `22a1bd7`
+
+- Deleted `scripts/start_ben_sim.bash` and `scripts/ben_sim_env.bash` only; `scripts/` keeps the three tmux operator scripts (Plan Review F1).
+- CMakeLists.txt: removed the `install(PROGRAMS ...)` block and its comment.
+- package.xml: removed the `rmw_cyclonedds_cpp` exec_depend and its comment (F2, owner).
+- launch/ben_core_launch.py: both warnings name `ros2 run marine_simulation simulator.bash`; docstring and comment updated. Warning logic unchanged.
+- test/test_launch_and_config.py: deleted the script tests and helpers; kept `SIM_URI` (moved before the RMW-warning tests, commented as the URI marine_simulation's simulator.bash sets); three mentions retargeted to `ros2 run marine_simulation simulator.bash`; removed the unused `signal`, `subprocess` and `time` imports and the docstring bullets about the scripts.
+- README.md: the sim section now points to `ros2 run marine_simulation simulator.bash` and `simulator_env.bash` (rolker/unh_marine_simulation#133). It keeps the Fast DDS/zenoh rationale and the ben_core_launch.py warning.
+
+Tests:
+- `python3 -m pyflakes test/test_launch_and_config.py launch/ben_core_launch.py`: clean
+- `./build.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 1 package finished
+- `./test.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 93 tests, 0 errors, 0 failures, 0 skipped (90 + 1 pytest; 100% tests passed out of 2)
+- `grep -rln "start_ben_sim\|ben_sim_env" . --exclude-dir=.git`: only files under `.agent/work-plans/` (issue-35, -36, -39 history)
