@@ -73,3 +73,40 @@ Owner chose "Accept, plan next" for the Issue Review's Actions (rename every sta
 **Plan**: `.agent/work-plans/issue-39/plan.md` at `8a6ff46`
 
 Seven steps: delete both scripts, the CMake install block and the package.xml comment; point ben_core_launch.py (five mentions) and its three test assertions at `ros2 run marine_simulation simulator.bash`; delete the script tests (lines 450-819) but keep `SIM_URI`, which the RMW-warning tests use; prune unused imports and docstring; rewrite the README to point to marine_simulation; build and test with 2 jobs, never launching the sim. No open questions.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-07 13:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #39 — Remove the sim start script after it moves to marine_simulation (unh_marine_simulation#133)
+**Plan**: `.agent/work-plans/issue-39/plan.md` at `8a6ff46`
+**Branch**: `feature/issue-39`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Six files plus two deletions, one PR; pure removal and renames. |
+| Issue alignment | Good | Every Issue Review action is covered (five launch-file mentions, three test mentions, README, package.xml, CMake, script tests, build/test with 2 jobs, no sim launch). Serves: "none (the project states no goals file); removes a stopgap now living beside simulator_launch.py." Accepted: the project keeps no goals. |
+| File targeting | Good | Grep of the worktree finds the scripts' names only in the files listed (plus old work plans, kept as history). Line numbers checked: CMake 8-11, package.xml 40, launch 69/73/79/88/166, tests 450-819, 826, 875, 896, docstring 40-62 all match. |
+| Consequences | Good | `SIM_URI` kept for the RMW-warning tests (used at 842, 843, 892, 896); it is identical to `SIM_CYCLONEDDS_URI` in marine_simulation's simulator.bash and `__simulator_uri` in simulator_env.bash. Imports: outside 450-819, `signal`, `subprocess`, `time` are unused; `os`, `pathlib`, `sys`, `ET` stay used (lines 94, 132-133, 174, 232). Cross-repo: no other repository under ~/project11/rolling/*/src names start_ben_sim.bash or ben_sim_env.bash except marine_simulation's README (line 48-49, a history note that they moved, still correct afterwards). The nightly scripts (unh_marine_autonomy/nightly) do not call them; tier 2 (ben sim smoke test) is not implemented yet (#457 Part 3). |
+| Principle alignment | Good | Only what's needed; consequences listed; no new behaviour, so no new test beyond the retargeted assertions. Design picture: none kept, stated. |
+| ADR compliance | Good | None triggered. |
+| ROS conventions | Good | Removes an install(PROGRAMS) rule; no topics, QoS or parameters change. |
+
+### Findings
+
+1. **[File targeting]** — Step 1 says "the scripts directory then holds nothing". It still holds `start_tmux_operator_core.bash`, `start_tmux_operator_rqt.sh` and `start_tmux_operator_ui.bash` (not installed by CMake). Harmless to the change: delete only the two named files, never the directory.
+2. **[Principle alignment]** — Step 3 drops the package.xml comment but keeps `<exec_depend>rmw_cyclonedds_cpp</exec_depend>` with no stated reason. marine_simulation's package.xml already exec_depends on it (line 45), and the launch warning only names it as a string. Either drop the dependency too (only what's needed), or keep it with a one-line comment saying why (e.g. the sim this package's launch files are built for runs on it). Implementer's choice; do not leave it unexplained.
+3. **[Consequences]** — Note for later, not this PR: when nightly tier 2 (ben sim smoke test, unh_marine_autonomy #457 Part 3) is written, it should start the sim with `ros2 run marine_simulation simulator.bash`. Nothing to change now.
+
+### Summary
+
+The plan is accurate against the code and complete; the only cross-repo mention left (marine_simulation README) is a correct history note, and nothing in the nightly scripts or other repositories breaks when the scripts disappear. Ready for implementation with the two small notes above.
+
+### Recommended Actions
+
+- [ ] Delete only the two named scripts; leave the tmux scripts in scripts/.
+- [ ] Decide on the `rmw_cyclonedds_cpp` exec_depend: drop it, or keep it with a comment giving the reason.
