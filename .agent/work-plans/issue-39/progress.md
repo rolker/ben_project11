@@ -270,3 +270,23 @@ The two open findings are the round-2 README suggestions the owner already answe
 Tests:
 - `./build.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 1 package finished
 - `./test.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 93 tests, 0 errors, 0 failures, 0 skipped
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-07 14:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a90c720b8c2a49619, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #40 at `9a00fcd`
+**Depth**: Deep (reason: whole-diff classification, ~1100 changed lines; fix round classified on the whole PR diff, not lowered)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Both open README findings are fixed (c42f94c, a3bb220). Checked against marine_simulation's source: simulator.bash's header has a "Known limits:" section; simulator.bash prints ROS_DOMAIN_ID, simulator_env.bash does not set it. No PR comments or reviews; no CI on this PR. Tests per implementation entry: 93, 0 failures.
+
+Specialists: static analysis (only README changed in the fix round), governance (pass), plan drift (fixes match the owner's checkpoint), Claude adversarial, cross-model gemini + codex (both complete).
+
+Rejected: gemini F1 / codex F1 a third time (restore `rmw_cyclonedds_cpp` exec_depend): owner decision, settled in triage. Gemini F2/F3 and codex F2 repeat earlier rejected points (SIM_URI verified identical; pyflakes clean; #134 merged and both repos on rolling). Adversarial notes on the joining sentence's subject and on README:34-38 ("still works", "Cyclone's traffic goes out on the LAN") are wording nits or text that predates this PR.
+
+### Findings
+- [ ] (suggestion) "the header of its `scripts/simulator.bash` gives their known limits": the header's "Known limits" list covers simulator.bash only, so "their" claims too much; "its known limits" or "the known limits" would be exact — `README.md:24`
