@@ -161,3 +161,13 @@ Note (not this branch): the hosted ~/project11/rolling/platforms install holds s
 ### Findings
 - [ ] (suggestion) Joining instructions no longer say the other shell needs the sim's `ROS_DOMAIN_ID` (old README did; simulator_env.bash leaves it as-is) — `README.md:15`
 - [ ] (suggestion) "Why not the others:" now follows the scripts sentence, so "others" reads ambiguously; say "Why not other RMWs:" — `README.md:25`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 14:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: publish
+**Decision**: address
+
+Owner chose "Fix F1 and F2, publish": README.md:15, say the joining shell must use the sim's ROS_DOMAIN_ID (simulator_env.bash leaves it as it is); README.md:25, "Why not the others:" becomes "Why not other RMWs:". Then a quick re-review and publish.
