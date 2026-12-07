@@ -23,7 +23,7 @@ source "$(ros2 pkg prefix marine_simulation)/lib/marine_simulation/simulator_env
 marine_simulation's README describes both scripts and their limits
 (rolker/unh_marine_simulation#133).
 
-Why not the others:
+Why not other RMWs:
 
 - On Fast DDS, Nav2 bringup stalls (ben_project11#35).
 - On `rmw_zenoh_cpp` 0.14.2 with its default config, the chart grids (87 to
