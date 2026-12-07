@@ -353,3 +353,13 @@ No PR reviews or conversation comments. CI: `build-and-test (jazzy)` on `9a00fcd
 
 ### False positives
 - (codex, cold read; gemini F1 / codex F1 in earlier rounds) Must-fix: restore the `rmw_cyclonedds_cpp` exec_depend in `package.xml` — rejected by owner decision at the plan checkpoint; marine_simulation's package.xml declares it and its script selects the RMW, while this package only compares the RMW name as a string.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 15:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+Owner chose "Merge now": the cold read's records-only note (plan.md step 3 still says keep rmw_cyclonedds_cpp; the plan checkpoint records the later decision to drop it) is deferred. CI at the time: build-and-test (jazzy) in progress on 9a00fcd (run 47905637689); ci_wait=never.
