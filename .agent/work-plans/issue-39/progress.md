@@ -333,3 +333,23 @@ Owner chose "Merge, leave F1": the one open finding (README.md:24 "their known l
 
 ### Findings
 - [ ] (suggestion) plan.md step 3 still says to keep the `rmw_cyclonedds_cpp` exec_depend; the owner chose to drop it, so the plan text contradicts the change (codex raised the drop as must-fix from it; judged the owner's decision, not a defect) — `.agent/work-plans/issue-39/plan.md:15`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-07 15:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aad85071e0d6e600f, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #40 at `9a00fcd`
+**Sources**: 2 (Local Review (cold read, codex) @ `9a00fcd` (covers `df16849` via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+No PR reviews or conversation comments. CI: `build-and-test (jazzy)` on `9a00fcd` still not concluded ([run](https://github.com/rolker/ben_project11/actions/runs/47905637689/job/146929287955)); ci_wait is `never`. The README.md:24 "their/its known limits" nit was deferred by the owner at the 14:58 checkpoint ("Merge, leave F1") and is not re-listed.
+
+### Findings
+- [ ] (suggestion, records-only, Local Review (cold read) @ `9a00fcd`) plan.md step 3 still says to keep the `rmw_cyclonedds_cpp` exec_depend, which contradicts the owner's later decision recorded at the plan checkpoint to drop it. Shipped code is unaffected; the owner decides whether to amend the plan text or leave it, since the checkpoint already records the decision — `.agent/work-plans/issue-39/plan.md:15`
+
+### False positives
+- (codex, cold read; gemini F1 / codex F1 in earlier rounds) Must-fix: restore the `rmw_cyclonedds_cpp` exec_depend in `package.xml` — rejected by owner decision at the plan checkpoint; marine_simulation's package.xml declares it and its script selects the RMW, while this package only compares the RMW name as a string.
