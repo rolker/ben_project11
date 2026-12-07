@@ -238,7 +238,7 @@ No PR reviews or conversation comments (no Copilot review requested; none expect
 
 ### Findings
 - [x] (suggestion, Local Review (Pre-Push) @ `758e54e`, covers `617b2db` via bookkeeping) The joining sentence ("...`simulator_env.bash` does not set it) and") ends in "and" and runs into the code block; the following paragraph starts lowercase. End it with a colon, e.g. "...and source:" — `README.md:15`
-- [ ] (suggestion, Local Review (Pre-Push) @ `758e54e`, covers `617b2db` via bookkeeping) "marine_simulation's README describes both scripts and their limits" overstates: that README defers the limits to the header of `scripts/simulator.bash`; name the header too (e.g. "marine_simulation's README and the header of its `scripts/simulator.bash` describe both scripts and their limits") — `README.md:23`
+- [x] (suggestion, Local Review (Pre-Push) @ `758e54e`, covers `617b2db` via bookkeeping) "marine_simulation's README describes both scripts and their limits" overstates: that README defers the limits to the header of `scripts/simulator.bash`; name the header too (e.g. "marine_simulation's README and the header of its `scripts/simulator.bash` describe both scripts and their limits") — `README.md:23`
 
 ### False positives
 - (gemini F1 / codex F1, cross-model, rounds 1 and 2) Restore the `rmw_cyclonedds_cpp` exec_depend in `package.xml` — rejected by owner decision at the plan checkpoint; marine_simulation's package.xml declares it, its script is what selects the RMW, and this package only compares the RMW name as a string, so dropping the dependency cannot leave the sim without Cyclone.

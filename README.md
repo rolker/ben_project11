@@ -20,7 +20,8 @@ the sim with the same `ROS_DOMAIN_ID` (`simulator.bash` prints the domain;
 source "$(ros2 pkg prefix marine_simulation)/lib/marine_simulation/simulator_env.bash"
 ```
 
-marine_simulation's README describes both scripts and their limits
+marine_simulation's README describes both scripts; the header of its
+`scripts/simulator.bash` gives their known limits
 (rolker/unh_marine_simulation#133).
 
 Why not other RMWs:
