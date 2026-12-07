@@ -237,7 +237,7 @@ Owner chose "Fix both, then publish" for round 2's two README suggestions (READM
 No PR reviews or conversation comments (no Copilot review requested; none expected). No check-runs on the head (`gh pr checks`: "no checks reported"); ci_wait is `never`. Round 1's two findings were fixed in d8a3adf and d407023. The owner's publish checkpoint (14:53) chose to fix round 2's two suggestions on this PR; they stay open for the fix round.
 
 ### Findings
-- [ ] (suggestion, Local Review (Pre-Push) @ `758e54e`, covers `617b2db` via bookkeeping) The joining sentence ("...`simulator_env.bash` does not set it) and") ends in "and" and runs into the code block; the following paragraph starts lowercase. End it with a colon, e.g. "...and source:" — `README.md:15`
+- [x] (suggestion, Local Review (Pre-Push) @ `758e54e`, covers `617b2db` via bookkeeping) The joining sentence ("...`simulator_env.bash` does not set it) and") ends in "and" and runs into the code block; the following paragraph starts lowercase. End it with a colon, e.g. "...and source:" — `README.md:15`
 - [ ] (suggestion, Local Review (Pre-Push) @ `758e54e`, covers `617b2db` via bookkeeping) "marine_simulation's README describes both scripts and their limits" overstates: that README defers the limits to the header of `scripts/simulator.bash`; name the header too (e.g. "marine_simulation's README and the header of its `scripts/simulator.bash` describe both scripts and their limits") — `README.md:23`
 
 ### False positives

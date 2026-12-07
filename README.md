@@ -14,7 +14,7 @@ ros2 run marine_simulation simulator.bash [launch arguments]
 
 A CAMP, `ros2` command or rviz started in another shell on this machine joins
 the sim with the same `ROS_DOMAIN_ID` (`simulator.bash` prints the domain;
-`simulator_env.bash` does not set it) and
+`simulator_env.bash` does not set it) and sources:
 
 ```bash
 source "$(ros2 pkg prefix marine_simulation)/lib/marine_simulation/simulator_env.bash"
