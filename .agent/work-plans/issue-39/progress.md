@@ -55,3 +55,13 @@ issue: 39
 - [ ] In launch/ben_core_launch.py change lines 69, 73, 79, 88 and 166 to name `ros2 run marine_simulation simulator.bash`, and update the tests at lines 826, 875 and 896 to assert that string.
 - [ ] Drop the package.xml comment (line 40) and the README sections about the script (lines 12, 62), pointing to marine_simulation.
 - [ ] Run the remaining test file and a build with at most 2 jobs; never launch the simulator.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 13:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: issue-actions
+**Decision**: proceed
+
+Owner chose "Accept, plan next" for the Issue Review's Actions (rename every start_ben_sim.bash mention in ben_core_launch.py and its tests to ros2 run marine_simulation simulator.bash; README, package.xml comment, CMake install line; delete both scripts; delete script tests 450-819 and unused helpers, keep the RMW-warning tests; build and test with at most 2 jobs, no sim launch).
