@@ -189,3 +189,26 @@ Owner chose "Fix F1 and F2, publish": README.md:15, say the joining shell must u
 Tests:
 - `./build.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 1 package finished
 - `./test.sh --packages-select ben_project11 --parallel-workers 2`: Summary: 93 tests, 0 errors, 0 failures, 0 skipped
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-07 14:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a90c720b8c2a49619, resume 1 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-39 at `758e54e`
+**Base**: origin/rolling
+**Depth**: Deep (reason: whole-diff classification, 987+ changed lines; fix round classified on the whole diff, not lowered)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Round-1 findings: both addressed (d8a3adf ROS_DOMAIN_ID; d407023 "Why not other RMWs:"). Verified against marine_simulation source: simulator.bash prints ROS_DOMAIN_ID (line 188); simulator_env.bash only echoes it, never sets it. Tests per implementation entry: 93, 0 failures.
+
+Specialists: static analysis (README only changed since round 1; nothing to lint), governance (pass), plan drift (fixes match the owner's checkpoint), Claude adversarial, cross-model gemini + codex (both complete).
+
+Rejected: gemini F1 / codex F1 again (restore `rmw_cyclonedds_cpp` exec_depend) — owner decision at the plan checkpoint; marine_simulation declares it. Gemini F2-F4 repeat round 1's rejected points (pyflakes clean; SIM_URI verified identical; #134 merged). Codex F2 (older simulation underlay) — the manifest pins both repos to rolling and #134 is merged there. Adversarial S3 (README:37 "otherwise Cyclone's traffic goes out on the LAN") — wording predates this branch.
+
+### Findings
+- [ ] (suggestion) The joining sentence ends in "and" and runs into the code block; the next paragraph then starts lowercase. End it with a colon or "and sourcing:" — `README.md:15`
+- [ ] (suggestion) "marine_simulation's README describes both scripts and their limits" overstates: that README defers the limits to the header of `scripts/simulator.bash` (its README lines 33-34); name the header too — `README.md:23`
