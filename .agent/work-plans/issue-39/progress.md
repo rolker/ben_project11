@@ -212,3 +212,13 @@ Rejected: gemini F1 / codex F1 again (restore `rmw_cyclonedds_cpp` exec_depend) 
 ### Findings
 - [ ] (suggestion) The joining sentence ends in "and" and runs into the code block; the next paragraph then starts lowercase. End it with a colon or "and sourcing:" — `README.md:15`
 - [ ] (suggestion) "marine_simulation's README describes both scripts and their limits" overstates: that README defers the limits to the header of `scripts/simulator.bash` (its README lines 33-34); name the header too — `README.md:23`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-07 14:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: publish
+**Decision**: publish
+
+Owner chose "Fix both, then publish" for round 2's two README suggestions (README.md:15 sentence ends in "and" before the code block; README.md:23 names marine_simulation's README but the limits are in scripts/simulator.bash's header), on the understanding that there is no third pre-push round: publish now, and the two wording fixes go through the post-publish triage and fix round.
